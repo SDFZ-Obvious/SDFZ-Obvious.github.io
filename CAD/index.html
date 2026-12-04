@@ -69,6 +69,7 @@
     <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M6.5 9.5L12 15l5.5-5.5"/></symbol>
     <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 6L4 11l5 5"/><path d="M4.5 11H14a6 6 0 016 6v2"/></symbol>
     <symbol id="i-redo" viewBox="0 0 24 24"><path d="M15 6l5 5-5 5"/><path d="M19.5 11H10a6 6 0 00-6 6v2"/></symbol>
+    <symbol id="i-multi" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="11" height="11" rx="1.5"/><rect x="9.5" y="9.5" width="11" height="10" rx="1.5"/><path d="M6.3 8.3l1.7 1.7 3-3.3"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><path d="M4.5 12.5l5 5L19.5 6.5"/></symbol>
     <symbol id="i-panel-left" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="1.5"/><path d="M9 4.5v15"/></symbol>
     <symbol id="i-panel-right" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="1.5"/><path d="M15 4.5v15"/></symbol>
@@ -174,7 +175,15 @@
                 <span>交集</span>
               </button>
             </div>
-            <p class="section-note subtle">按住 <kbd>Ctrl</kbd> 或 <kbd>⌘</kbd> 依次选择两个或更多实体。</p>
+            <button class="multi-select-toggle" id="multiSelectBtn" type="button" aria-pressed="false" title="开启后依次点击多个实体；桌面也可按住 Ctrl / ⌘">
+              <svg class="icon"><use href="#i-multi"></use></svg>
+              <span class="multi-select-copy">
+                <strong>多选模式</strong>
+                <small>依次点击实体加选</small>
+              </span>
+              <span class="multi-select-switch" aria-hidden="true"></span>
+            </button>
+            <p class="section-note subtle">移动端可开启多选后依次点击；桌面也可按住 <kbd>Ctrl</kbd> / <kbd>⌘</kbd>。点击布尔按钮会先生成预览，确认后执行；差集以第一个实体为基体。</p>
           </section>
 
           <section class="panel-section scene-section">
@@ -278,6 +287,23 @@
             <div class="preview-footer">
               <span>三视图联动</span>
               <span id="previewMeta">—</span>
+            </div>
+          </div>
+
+          <div class="boolean-preview-bar" id="booleanPreviewBar" hidden role="dialog" aria-modal="true" aria-labelledby="booleanPreviewTitle">
+            <div class="boolean-preview-symbol" id="booleanPreviewSymbol" aria-hidden="true">∪</div>
+            <div class="boolean-preview-copy">
+              <div class="boolean-preview-eyebrow"><span class="boolean-preview-pulse"></span><span id="booleanPreviewKicker">BOOLEAN PREVIEW</span></div>
+              <strong id="booleanPreviewTitle">并集预览</strong>
+              <span id="booleanPreviewSub">合并所选实体</span>
+              <div class="boolean-preview-legend" id="booleanPreviewLegend"></div>
+            </div>
+            <div class="boolean-preview-controls">
+              <div class="boolean-preview-actions">
+                <button class="btn ghost" type="button" id="booleanPreviewCancel">取消</button>
+                <button class="btn primary" type="button" id="booleanPreviewConfirm">执行并集</button>
+              </div>
+              <span class="boolean-preview-hint">Enter 确认 · Esc 取消 · 可拖动视窗查看</span>
             </div>
           </div>
 
@@ -440,11 +466,12 @@
           </section>
           <section>
             <h3><span>03</span>选择、布尔与历史</h3>
-            <p>点击选择，按住 <kbd>Ctrl</kbd> / <kbd>⌘</kbd> 多选。差集以第一个选中实体为基体。所有建模与参数编辑都可随时撤销和重做。</p>
+            <p>点击选择；桌面按住 <kbd>Ctrl</kbd> / <kbd>⌘</kbd>，移动端开启“多选模式”后依次点按即可多选。选择两个以上实体后点击布尔按钮，会先显示半透明结果预览，确认后才执行运算。差集以第一个选中实体为基体。</p>
           </section>
           <section>
             <h3><span>04</span>工程图</h3>
             <p>右下角实时显示三视图。点击“生成工程图”查看 A3 图纸；所有被遮挡线自动转为虚线，内部被遮挡的相贯线使用独立虚线段；对称图形自动绘制点画线对称轴，相互贯穿的实体自动绘制相贯线。可切换尺寸、不可见线、中心线 / 对称轴，并导出 SVG、PNG 或打印为 PDF。</p>
+            <p>布尔预览中可拖动视窗观察结果，按 <kbd>Enter</kbd> 确认、<kbd>Esc</kbd> 取消；移动端使用预览条上的大按钮。</p>
           </section>
           <section>
             <h3><span>05</span>材质与显示</h3>
@@ -457,6 +484,7 @@
         </div>
         <div class="shortcut-strip">
           <span><kbd>Ctrl</kbd> + 点击 多选</span>
+          <span><kbd>M</kbd> 多选模式</span>
           <span><kbd>Ctrl</kbd> + <kbd>Z</kbd> 撤销</span>
           <span><kbd>Ctrl</kbd> + <kbd>Y</kbd> 重做</span>
           <span><kbd>Del</kbd> 删除所选</span>

@@ -124,6 +124,8 @@ const state = {
   drawingOpen: false,
   previewCollapsed: false,
   busy: false,
+  multiSelect: false,
+  booleanPreview: null,
   demoEntryId: null,
   lastDrawingError: null,
 };
@@ -254,6 +256,34 @@ function getEntry(id) {
 
 function selectedEntries() {
   return state.selection.map(getEntry).filter(Boolean);
+}
+
+function updateMultiSelectUI() {
+  if (dom.multiSelectBtn) {
+    dom.multiSelectBtn.classList.toggle('active', state.multiSelect);
+    dom.multiSelectBtn.setAttribute('aria-pressed', String(state.multiSelect));
+    dom.multiSelectBtn.disabled = state.busy || Boolean(state.booleanPreview);
+  }
+  document.body.classList.toggle('multi-select-mode', state.multiSelect);
+}
+
+function setMultiSelect(enabled, { announce = true } = {}) {
+  const next = Boolean(enabled);
+  if (state.multiSelect === next) {
+    updateMultiSelectUI();
+    return;
+  }
+  state.multiSelect = next;
+  updateMultiSelectUI();
+  renderSceneList();
+  updateBooleanUI();
+  if (announce) {
+    showToast(
+      next ? '多选模式已开启 · 依次点击实体加选' : '已退出多选模式',
+      'info',
+      1900,
+    );
+  }
 }
 
 function isTextEditing(target) {
@@ -526,7 +556,7 @@ function restoreSceneSnapshot(snapshot) {
 }
 
 function undoScene() {
-  if (state.busy || transformControls?.dragging) return;
+  if (state.busy || state.booleanPreview || transformControls?.dragging) return;
   endHistoryGroup();
   if (!history.undo.length) return;
   const current = captureSceneSnapshot();
@@ -540,7 +570,7 @@ function undoScene() {
 }
 
 function redoScene() {
-  if (state.busy || transformControls?.dragging) return;
+  if (state.busy || state.booleanPreview || transformControls?.dragging) return;
   endHistoryGroup();
   if (!history.redo.length) return;
   const current = captureSceneSnapshot();
@@ -562,6 +592,9 @@ function cacheDom() {
     'projectName', 'newBtn', 'importBtn', 'themeBtn', 'helpBtn', 'openDrawingBtn',
     'undoBtn', 'redoBtn',
     'leftDrawerBtn', 'rightDrawerBtn', 'primitiveGrid', 'booleanBar', 'booleanSelectionCount',
+    'multiSelectBtn', 'booleanPreviewBar', 'booleanPreviewSymbol', 'booleanPreviewKicker',
+    'booleanPreviewTitle', 'booleanPreviewSub', 'booleanPreviewLegend', 'booleanPreviewCancel',
+    'booleanPreviewConfirm',
     'sceneList', 'sceneCount', 'clearSelectionBtn', 'stage', 'viewport',
     'gridToggle', 'refPlanesToggle', 'transformDock', 'spaceToggle', 'snapToggle',
     'axisWidget', 'axisGizmo', 'previewCard', 'previewProjection', 'previewCollapse',
@@ -575,6 +608,9 @@ function cacheDom() {
     'confirmCancelBtn', 'drawerHelpBtn',
   ];
   for (const id of ids) dom[id] = $(id);
+  dom.appHeader = document.querySelector('.app-header');
+  dom.leftPanel = document.getElementById('leftPanel');
+  dom.rightPanel = document.getElementById('rightPanel');
   dom.renderModeButtons = Array.from(document.querySelectorAll('[data-render-mode]'));
   dom.viewButtons = Array.from(document.querySelectorAll('[data-view]'));
   dom.transformModeButtons = Array.from(document.querySelectorAll('[data-transform-mode]'));
@@ -683,14 +719,21 @@ function bindStaticEvents() {
   dom.booleanBar.addEventListener('click', (event) => {
     const button = event.target.closest('[data-op]');
     if (!button || button.disabled) return;
-    runBoolean(button.dataset.op);
+    startBooleanPreview(button.dataset.op, button);
   });
+
+  dom.multiSelectBtn.addEventListener('click', () => {
+    setMultiSelect(!state.multiSelect);
+  });
+  dom.booleanPreviewCancel.addEventListener('click', () => cancelBooleanPreview());
+  dom.booleanPreviewConfirm.addEventListener('click', () => confirmBooleanPreview());
 
   dom.clearSelectionBtn.addEventListener('click', () => {
     setSelection([]);
   });
 
   dom.sceneList.addEventListener('click', (event) => {
+    if (state.booleanPreview) return;
     const eye = event.target.closest('[data-action="visibility"]');
     const item = event.target.closest('[data-id]');
     if (!item) return;
@@ -698,14 +741,17 @@ function bindStaticEvents() {
       toggleObjectVisibility(item.dataset.id);
       return;
     }
-    setSelection([item.dataset.id], { additive: event.ctrlKey || event.metaKey || event.shiftKey });
+    const additive = state.multiSelect || event.ctrlKey || event.metaKey || event.shiftKey;
+    setSelection([item.dataset.id], { additive });
   });
   dom.sceneList.addEventListener('keydown', (event) => {
     if (event.key !== 'Enter' && event.key !== ' ') return;
+    if (state.booleanPreview) return;
     const item = event.target.closest('[data-id]');
     if (!item) return;
     event.preventDefault();
-    setSelection([item.dataset.id], { additive: event.ctrlKey || event.metaKey || event.shiftKey });
+    const additive = state.multiSelect || event.ctrlKey || event.metaKey || event.shiftKey;
+    setSelection([item.dataset.id], { additive });
   });
 
   for (const button of dom.renderModeButtons) {
@@ -1583,6 +1629,7 @@ function addEntryToScene(entry) {
 function createPrimitive(type, options = {}) {
   const definition = PRIMITIVES[type];
   if (!definition) return null;
+  if (state.busy || state.booleanPreview) return null;
   const historyPre = beginDiscreteHistory();
 
   const params = options.params ? normalizeParams(type, options.params) : defaultParams(type);
@@ -1678,7 +1725,7 @@ function deleteEntry(entry, { refresh = true } = {}) {
 }
 
 function deleteSelected() {
-  if (!state.selection.length) return;
+  if (state.booleanPreview || !state.selection.length) return;
   const historyPre = beginDiscreteHistory();
   const entries = selectedEntries();
   const count = entries.length;
@@ -1709,17 +1756,7 @@ function toggleObjectVisibility(id) {
   commitDiscreteHistory(historyPre);
 }
 
-async function runBoolean(operation) {
-  if (state.busy) return;
-  const op = BOOLEAN_OPS[operation];
-  if (!op) return;
-  const entries = selectedEntries();
-  if (entries.length < 2) {
-    showToast('布尔运算至少需要选择两个实体', 'error');
-    return;
-  }
-
-  const historyPre = beginDiscreteHistory();
+async function buildBooleanResult(entries, operation) {
   const primary = entries[0];
   const materialProps = {
     color: primary.baseColor,
@@ -1728,26 +1765,23 @@ async function runBoolean(operation) {
     opacity: primary.opacity,
     doubleSided: primary.doubleSided,
   };
-  const opName = `${op.label}结果`;
-  state.busy = true;
-  updateBooleanUI();
-  updateHistoryUI();
-  showLoading(`${op.label}运算`, `正在处理 ${entries.length} 个实体 · 请稍候`);
-  await nextFrame();
-  await wait(40);
-
+  let geometry = null;
   try {
-    const geometry = await booleanObjects(entries.map((entry) => entry.mesh), operation);
+    geometry = await booleanObjects(entries.map((entry) => entry.mesh), operation);
+    if (!geometry?.attributes?.position?.count) {
+      throw new Error('布尔结果为空，请检查实体是否相交或封闭');
+    }
     geometry.computeBoundingBox();
+    if (!geometry.boundingBox) throw new Error('无法计算布尔结果边界');
     const center = new THREE.Vector3();
     geometry.boundingBox.getCenter(center);
     geometry.translate(-center.x, -center.y, -center.z);
     geometry.computeBoundingBox();
     geometry.computeBoundingSphere();
 
-    // The fused result no longer exposes which portions came from which input.
-    // Capture the input-to-input 相贯线 now and retain them in result-local
-    // coordinates for every projection.
+    // A fused result no longer exposes which portions came from which input.
+    // Retain the input-to-input 相贯线 in result-local coordinates for every
+    // projection.
     let directJunctions = [];
     try {
       directJunctions = computeIntersectionCurves(entries.map((entry) => entry.mesh));
@@ -1780,16 +1814,362 @@ async function runBoolean(operation) {
       b: [segment.b[0] - center.x, segment.b[1] - center.y, segment.b[2] - center.z],
     });
 
+    return {
+      geometry,
+      center,
+      materialProps,
+      inputIds: entries.map((entry) => entry.id),
+      baseName: primary.name,
+      inputCount: entries.length,
+      flatShading: entries.every((entry) => entry.flatShading),
+      source: { operation, count: entries.length },
+      junctionCurves: [...directJunctions, ...inheritedJunctions].map(toLocalJunction),
+    };
+  } catch (error) {
+    geometry?.dispose();
+    throw error;
+  }
+}
+
+function setBooleanPreviewLock(locked) {
+  document.body.classList.toggle('boolean-preview', locked);
+  for (const element of [dom.appHeader, dom.leftPanel, dom.rightPanel]) {
+    if (!element) continue;
+    if (locked) element.setAttribute('inert', '');
+    else element.removeAttribute('inert');
+  }
+  if (locked) {
+    closeDrawers();
+    transformControls?.detach();
+    if (selectionHelper) selectionHelper.visible = false;
+  }
+}
+
+function booleanPreviewPalette() {
+  const dark = state.theme === 'dark';
+  return {
+    result: dark ? '#ff9b63' : '#d55b22',
+    remove: dark ? '#e27569' : '#c95349',
+    neutral: dark ? '#a8b7c5' : '#6f7d89',
+  };
+}
+
+function makeBooleanGhostMaterial(color, opacity) {
+  return new THREE.MeshStandardMaterial({
+    color,
+    transparent: true,
+    opacity,
+    depthWrite: false,
+    depthTest: true,
+    side: THREE.FrontSide,
+    metalness: 0.08,
+    roughness: 0.58,
+    envMapIntensity: 0.55,
+    emissive: color,
+    emissiveIntensity: 0.075,
+    toneMapped: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
+  });
+}
+
+function createBooleanPreviewVisuals(preview) {
+  const entries = preview.inputIds.map(getEntry).filter(Boolean);
+  const palette = booleanPreviewPalette();
+  const group = new THREE.Group();
+  group.name = 'boolean-preview';
+  preview.group = group;
+  preview.materials = [];
+  preview.ownedGeometries = [];
+  preview.originalStates = [];
+
+  for (let index = 0; index < entries.length; index += 1) {
+    const entry = entries[index];
+    preview.originalStates.push({
+      entry,
+      visible: entry.mesh.visible,
+      shadowVisible: entry.shadowPlane ? entry.shadowPlane.visible : null,
+    });
+    entry.mesh.visible = false;
+    if (entry.shadowPlane) entry.shadowPlane.visible = false;
+
+    // Union is clearest as the finished ghost alone. For subtraction show
+    // only the cutters; for intersection show the input volumes that will be
+    // removed. The orange result ghost is always the final shape.
+    const showInputGhost = preview.operation === 'intersect'
+      || (preview.operation === 'subtract' && index > 0);
+    if (!showInputGhost) continue;
+
+    let color = palette.remove;
+    let opacity = 0.1;
+    let edgeOpacity = 0.36;
+    if (preview.operation === 'subtract') {
+      opacity = 0.18;
+      edgeOpacity = 0.68;
+    }
+
+    const material = makeBooleanGhostMaterial(color, opacity);
+    const ghost = new THREE.Mesh(entry.mesh.geometry, material);
+    ghost.name = `boolean-preview-input-${index + 1}`;
+    ghost.position.copy(entry.mesh.position);
+    ghost.quaternion.copy(entry.mesh.quaternion);
+    ghost.scale.copy(entry.mesh.scale);
+    ghost.castShadow = false;
+    ghost.receiveShadow = false;
+    ghost.frustumCulled = false;
+    ghost.renderOrder = 5;
+    ghost.userData.booleanPreview = true;
+    group.add(ghost);
+    preview.materials.push(material);
+
+    const inputTriangles = (entry.mesh.geometry.index?.count || entry.mesh.geometry.attributes.position.count) / 3;
+    if (inputTriangles <= 50000) {
+      try {
+        const edgeGeometry = new THREE.EdgesGeometry(entry.mesh.geometry, 28);
+        const edgeMaterial = new THREE.LineBasicMaterial({
+          color,
+          transparent: true,
+          opacity: edgeOpacity,
+          depthWrite: false,
+          toneMapped: false,
+        });
+        const edges = new THREE.LineSegments(edgeGeometry, edgeMaterial);
+        edges.position.copy(entry.mesh.position);
+        edges.quaternion.copy(entry.mesh.quaternion);
+        edges.scale.copy(entry.mesh.scale);
+        edges.frustumCulled = false;
+        edges.renderOrder = 7;
+        group.add(edges);
+        preview.ownedGeometries.push(edgeGeometry);
+        preview.materials.push(edgeMaterial);
+      } catch (error) {
+        console.warn('[BooleanPreview] input edge overlay failed', error);
+      }
+    }
+  }
+
+  const resultMaterial = makeBooleanGhostMaterial(
+    palette.result,
+    preview.operation === 'intersect' ? 0.32 : 0.28,
+  );
+  const resultMesh = new THREE.Mesh(preview.data.geometry, resultMaterial);
+  resultMesh.name = 'boolean-preview-result';
+  resultMesh.position.copy(preview.data.center);
+  resultMesh.castShadow = false;
+  resultMesh.receiveShadow = false;
+  resultMesh.frustumCulled = false;
+  resultMesh.renderOrder = 10;
+  resultMesh.userData.booleanPreview = true;
+  group.add(resultMesh);
+  preview.materials.push(resultMaterial);
+
+  const triangleCount = (preview.data.geometry.index?.count || preview.data.geometry.attributes.position.count) / 3;
+  if (triangleCount <= 70000) {
+    try {
+      const edgeGeometry = new THREE.EdgesGeometry(preview.data.geometry, 30);
+      const edgeMaterial = new THREE.LineBasicMaterial({
+        color: palette.result,
+        transparent: true,
+        opacity: 0.9,
+        depthWrite: false,
+        toneMapped: false,
+      });
+      const edges = new THREE.LineSegments(edgeGeometry, edgeMaterial);
+      edges.position.copy(preview.data.center);
+      edges.frustumCulled = false;
+      edges.renderOrder = 11;
+      group.add(edges);
+      preview.ownedGeometries.push(edgeGeometry);
+      preview.materials.push(edgeMaterial);
+    } catch (error) {
+      console.warn('[BooleanPreview] edge overlay failed', error);
+    }
+  }
+
+  modelGroup.add(group);
+  if (selectionHelper) selectionHelper.visible = false;
+  transformControls?.detach();
+}
+
+function disposeBooleanPreview(preview, {
+  keepResultGeometry = false,
+  restoreFocus = false,
+  refreshUI = true,
+} = {}) {
+  if (!preview) return;
+  const data = preview.data;
+  for (const item of preview.originalStates || []) {
+    if (!item.entry?.mesh) continue;
+    item.entry.mesh.visible = item.visible;
+    if (item.entry.shadowPlane && item.shadowVisible !== null) {
+      item.entry.shadowPlane.visible = item.shadowVisible;
+    }
+  }
+  if (preview.group) {
+    if (preview.group.parent) preview.group.parent.remove(preview.group);
+    for (const material of preview.materials || []) material.dispose?.();
+    for (const geometry of preview.ownedGeometries || []) geometry.dispose?.();
+  }
+  if (data?.geometry && !keepResultGeometry) data.geometry.dispose();
+  const returnFocus = preview.returnFocus;
+  state.booleanPreview = null;
+  dom.booleanPreviewBar.hidden = true;
+  setBooleanPreviewLock(false);
+  if (refreshUI) {
+    syncSelectionVisuals();
+  } else {
+    updateBooleanUI();
+    updateTransformDock();
+  }
+  updateHistoryUI();
+  if (restoreFocus && returnFocus?.isConnected && typeof returnFocus.focus === 'function') {
+    requestAnimationFrame(() => {
+      try {
+        returnFocus.focus({ preventScroll: true });
+      } catch {
+        // Focus restoration is best-effort.
+      }
+    });
+  }
+}
+
+function updateBooleanPreviewBar(preview) {
+  const op = preview.op;
+  const count = preview.inputCount;
+  dom.booleanPreviewSymbol.textContent = op.symbol;
+  dom.booleanPreviewKicker.textContent = `BOOLEAN PREVIEW · ${op.label}`;
+  dom.booleanPreviewTitle.textContent = `${op.label}预览`;
+  if (preview.operation === 'subtract') {
+    dom.booleanPreviewSub.textContent = `从「${preview.baseName}」减去 ${count - 1} 个实体 · 拖动视窗检查结果`;
+    dom.booleanPreviewLegend.innerHTML = `
+      <span class="boolean-preview-legend-item"><i class="boolean-preview-dot remove"></i>半透明红 = 将移除</span>
+      <span class="boolean-preview-legend-item"><i class="boolean-preview-dot"></i>高亮 = 最终结果</span>
+    `;
+  } else if (preview.operation === 'intersect') {
+    dom.booleanPreviewSub.textContent = `${count} 个实体的公共体积 · 拖动视窗检查结果`;
+    dom.booleanPreviewLegend.innerHTML = `
+      <span class="boolean-preview-legend-item"><i class="boolean-preview-dot remove"></i>半透明 = 将移除</span>
+      <span class="boolean-preview-legend-item"><i class="boolean-preview-dot"></i>高亮 = 保留交集</span>
+    `;
+  } else {
+    dom.booleanPreviewSub.textContent = `合并 ${count} 个实体 · 拖动视窗检查结果`;
+    dom.booleanPreviewLegend.innerHTML = `
+      <span class="boolean-preview-legend-item"><i class="boolean-preview-dot"></i>高亮 = 并集结果</span>
+    `;
+  }
+  dom.booleanPreviewConfirm.textContent = `执行${op.label}`;
+}
+
+async function startBooleanPreview(operation, sourceButton = null) {
+  if (state.busy || state.booleanPreview) return;
+  const op = BOOLEAN_OPS[operation];
+  if (!op) return;
+  const entries = selectedEntries();
+  if (entries.length < 2) {
+    showToast('布尔运算至少需要选择两个实体', 'error');
+    return;
+  }
+  endHistoryGroup();
+  clearToasts();
+
+  const preview = {
+    pending: true,
+    operation,
+    op,
+    inputIds: entries.map((entry) => entry.id),
+    inputCount: entries.length,
+    baseName: entries[0].name,
+    returnFocus: sourceButton || (document.activeElement instanceof HTMLElement ? document.activeElement : null),
+    data: null,
+    group: null,
+    materials: [],
+    ownedGeometries: [],
+    originalStates: [],
+  };
+  state.booleanPreview = preview;
+  state.busy = true;
+  setBooleanPreviewLock(true);
+  updateBooleanUI();
+  updateHistoryUI();
+  showLoading(`${op.label}预览`, `正在计算 ${entries.length} 个实体的结果 · 请稍候`);
+  await nextFrame();
+  await wait(40);
+
+  let data = null;
+  try {
+    data = await buildBooleanResult(entries, operation);
+    const stillCurrent = state.booleanPreview === preview
+      && preview.inputIds.every((id) => getEntry(id));
+    if (!stillCurrent) {
+      data.geometry?.dispose();
+      throw new Error('场景或选择已变化，预览已取消');
+    }
+    preview.data = data;
+    createBooleanPreviewVisuals(preview);
+    preview.pending = false;
+    state.busy = false;
+    hideLoading();
+    updateBooleanPreviewBar(preview);
+    dom.booleanPreviewBar.hidden = false;
+    updateBooleanUI();
+    updateHistoryUI();
+    requestAnimationFrame(() => {
+      try {
+        dom.booleanPreviewConfirm.focus({ preventScroll: true });
+      } catch {
+        // Focus is best-effort.
+      }
+    });
+  } catch (error) {
+    console.error('[BooleanPreview]', error);
+    state.busy = false;
+    hideLoading();
+    if (data && !preview.data) preview.data = data;
+    disposeBooleanPreview(preview, { keepResultGeometry: false, restoreFocus: true, refreshUI: true });
+    updateBooleanUI();
+    updateHistoryUI();
+    showToast(error?.message || '无法生成布尔预览，请检查实体是否封闭', 'error', 5200);
+  }
+}
+
+function cancelBooleanPreview() {
+  const preview = state.booleanPreview;
+  if (!preview || preview.pending) return;
+  disposeBooleanPreview(preview, { keepResultGeometry: false, restoreFocus: true, refreshUI: true });
+  showToast('已取消布尔预览', 'info', 1700);
+}
+
+function confirmBooleanPreview() {
+  const preview = state.booleanPreview;
+  if (!preview || preview.pending || state.busy || !preview.data) return;
+  const entries = preview.inputIds.map(getEntry).filter(Boolean);
+  if (entries.length !== preview.inputIds.length) {
+    disposeBooleanPreview(preview, { keepResultGeometry: false, restoreFocus: true, refreshUI: true });
+    showToast('部分实体已不存在，布尔预览已取消', 'info', 2200);
+    return;
+  }
+
+  const data = preview.data;
+  const op = preview.op;
+  const historyPre = beginDiscreteHistory();
+  const returnFocus = preview.returnFocus;
+  let resultCreated = false;
+  try {
+    disposeBooleanPreview(preview, {
+      keepResultGeometry: true,
+      restoreFocus: false,
+      refreshUI: false,
+    });
+
     state.nameCounters.csg = (state.nameCounters.csg || 0) + 1;
-    const name = `${opName} ${state.nameCounters.csg}`;
-    const result = makeEntryBase('csg', name, geometry, materialProps, center);
+    const name = `${op.label}结果 ${state.nameCounters.csg}`;
+    const result = makeEntryBase('csg', name, data.geometry, data.materialProps, data.center);
+    resultCreated = true;
     result.params = null;
-    result.flatShading = entries.every((entry) => entry.flatShading);
-    result.source = { operation, count: entries.length };
-    result.junctionCurves = [
-      ...directJunctions,
-      ...inheritedJunctions,
-    ].map(toLocalJunction);
+    result.flatShading = data.flatShading;
+    result.source = data.source;
+    result.junctionCurves = data.junctionCurves;
 
     if (transformControls) transformControls.detach();
     for (const entry of entries) deleteEntry(entry, { refresh: false });
@@ -1797,25 +2177,35 @@ async function runBoolean(operation) {
     applyEntryAppearance(result);
 
     state.selection = [result.id];
-    hideLoading();
-    state.busy = false;
+    setMultiSelect(false, { announce: false });
     refreshSceneUI({ drawing: true });
     syncSelectionVisuals();
     scheduleDrawing(30);
     commitDiscreteHistory(historyPre);
     updateHistoryUI();
     showToast(`${op.label}完成 · ${entries.length} 个实体已合并`, 'success', 2400);
+    if (returnFocus?.isConnected && typeof returnFocus.focus === 'function') {
+      requestAnimationFrame(() => {
+        try {
+          returnFocus.focus({ preventScroll: true });
+        } catch {
+          // Focus restoration is best-effort.
+        }
+      });
+    }
   } catch (error) {
-    console.error('[Boolean]', error);
-    hideLoading();
-    state.busy = false;
+    console.error('[BooleanConfirm]', error);
+    if (!resultCreated) data.geometry.dispose();
     updateBooleanUI();
     updateHistoryUI();
-    showToast(error?.message || '布尔运算失败，请检查实体是否封闭', 'error', 5200);
+    refreshSceneUI({ drawing: true });
+    syncSelectionVisuals();
+    showToast(error?.message || '执行布尔运算失败', 'error', 5200);
   }
 }
 
 async function requestNewScene() {
+  if (state.booleanPreview) return;
   if (state.objects.length) {
     const confirmed = await askConfirm({
       title: '清空当前场景？',
@@ -1840,6 +2230,8 @@ function clearScene() {
   state.nameCounters = {};
   state.nextId = 1;
   state.demoEntryId = null;
+  state.multiSelect = false;
+  updateMultiSelectUI();
   dom.projectName.value = '未命名零件';
   updateDocumentTitle();
   dom.autoSave = null;
@@ -1890,6 +2282,7 @@ function applySelectionGlow() {
 }
 
 function setSelection(ids, { additive = false } = {}) {
+  if (state.booleanPreview) return;
   let next = Array.isArray(ids) ? ids.filter((id) => getEntry(id)) : [];
   if (additive) {
     const merged = [...state.selection];
@@ -1907,7 +2300,7 @@ function setSelection(ids, { additive = false } = {}) {
 function updateSelectionHelper() {
   updateAllContactShadows();
   if (!selectionHelper) return;
-  if (!state.selection.length) {
+  if (state.booleanPreview || !state.selection.length) {
     selectionHelper.visible = false;
     return;
   }
@@ -1932,6 +2325,10 @@ function updateSelectionHelper() {
 
 function syncTransformControls() {
   if (!transformControls) return;
+  if (state.booleanPreview) {
+    transformControls.detach();
+    return;
+  }
   if (state.selection.length === 1) {
     const entry = getEntry(state.selection[0]);
     if (entry) {
@@ -1947,7 +2344,7 @@ function syncTransformControls() {
 
 function updateTransformDock() {
   if (!dom.transformDock) return;
-  const visible = state.selection.length === 1 && state.objects.length > 0;
+  const visible = !state.booleanPreview && state.selection.length === 1 && state.objects.length > 0;
   dom.transformDock.classList.toggle('is-visible', visible);
   for (const button of dom.transformModeButtons) {
     button.classList.toggle('active', button.dataset.transformMode === state.transformMode);
@@ -2124,13 +2521,21 @@ function renderSceneList() {
   }
 
   const items = [...state.objects].reverse().map((entry) => {
-    const selected = state.selection.includes(entry.id);
+    const order = state.selection.indexOf(entry.id);
+    const selected = order >= 0;
     const hidden = !entry.mesh.visible;
+    const showOrder = selected && (state.selection.length > 1 || state.multiSelect);
+    const selectionTip = state.multiSelect
+      ? '点击切换是否选中，用于布尔运算'
+      : '点击选择；Ctrl / ⌘ / Shift 多选';
     return `
       <div class="scene-item ${selected ? 'is-selected' : ''} ${hidden ? 'is-hidden' : ''}"
         data-id="${escapeHtml(entry.id)}" role="button" tabindex="0"
-        aria-pressed="${selected}" title="${escapeHtml(entry.name)} — 点击选择，Ctrl / ⌘ 多选">
-        <span class="scene-icon" style="--solid-color:${escapeHtml(entry.baseColor)}">${svgIcon(objectIcon(entry))}</span>
+        aria-pressed="${selected}" title="${escapeHtml(entry.name)} — ${selectionTip}">
+        <span class="scene-icon" style="--solid-color:${escapeHtml(entry.baseColor)}">
+          ${svgIcon(objectIcon(entry))}
+          ${showOrder ? `<span class="scene-order" title="布尔运算顺序 ${order + 1}">${order + 1}</span>` : ''}
+        </span>
         <span class="scene-info">
           <span class="scene-name">${escapeHtml(entry.name)}</span>
           <span class="scene-meta">${escapeHtml(objectDisplayMeta(entry))}</span>
@@ -2147,16 +2552,19 @@ function renderSceneList() {
 function updateBooleanUI() {
   const count = state.selection.length;
   if (!dom.booleanSelectionCount) return;
-  dom.booleanSelectionCount.textContent = count === 0
-    ? '未选择'
-    : count === 1
-      ? '还需 1 个'
-      : `已选 ${count}`;
-  dom.booleanSelectionCount.classList.toggle('has-selection', count > 1);
+  dom.booleanSelectionCount.textContent = state.booleanPreview
+    ? '预览中'
+    : count === 0
+      ? '未选择'
+      : count === 1
+        ? '还需 1 个'
+        : `已选 ${count}`;
+  dom.booleanSelectionCount.classList.toggle('has-selection', count > 1 || Boolean(state.booleanPreview));
   for (const button of dom.booleanBar.querySelectorAll('[data-op]')) {
-    button.disabled = state.busy || count < 2;
+    button.disabled = state.busy || Boolean(state.booleanPreview) || count < 2;
   }
-  if (dom.clearSelectionBtn) dom.clearSelectionBtn.disabled = count === 0;
+  if (dom.clearSelectionBtn) dom.clearSelectionBtn.disabled = count === 0 || Boolean(state.booleanPreview);
+  updateMultiSelectUI();
 }
 
 function updateEmptyState() {
@@ -2443,7 +2851,7 @@ function bindMultiInspectorEvents(entries) {
   root.querySelectorAll('[data-multi-op]').forEach((button) => {
     button.addEventListener('click', () => {
       if (state.busy) return;
-      runBoolean(button.dataset.multiOp);
+      startBooleanPreview(button.dataset.multiOp, button);
     });
   });
 }
@@ -3121,7 +3529,7 @@ function extensionOf(filename) {
 }
 
 async function handleImportFiles(files) {
-  if (state.busy) return;
+  if (state.busy || state.booleanPreview) return;
   const file = files[0];
   if (!file) return;
   const ext = extensionOf(file.name);
@@ -3289,6 +3697,10 @@ function bindStagePointerEvents() {
 
   canvas.addEventListener('pointerup', (event) => {
     if (!pointerDownInfo || event.button !== 0) return;
+    if (state.booleanPreview) {
+      pointerDownInfo = null;
+      return;
+    }
     const distance = Math.hypot(event.clientX - pointerDownInfo.x, event.clientY - pointerDownInfo.y);
     const elapsed = performance.now() - pointerDownInfo.time;
     pointerDownInfo = null;
@@ -3306,14 +3718,15 @@ function bindStagePointerEvents() {
     if (hits.length) {
       const entryId = hits[0].object.userData.entryId;
       if (!entryId) return;
-      const additive = event.ctrlKey || event.metaKey || event.shiftKey;
+      const additive = state.multiSelect || event.ctrlKey || event.metaKey || event.shiftKey;
       setSelection([entryId], { additive });
-    } else if (!event.ctrlKey && !event.metaKey) {
+    } else if (!state.multiSelect && !event.ctrlKey && !event.metaKey) {
       setSelection([]);
     }
   });
 
   canvas.addEventListener('dblclick', (event) => {
+    if (state.booleanPreview || state.multiSelect) return;
     const rect = canvas.getBoundingClientRect();
     const pointer = new THREE.Vector2(
       ((event.clientX - rect.left) / rect.width) * 2 - 1,
@@ -3339,6 +3752,24 @@ function bindStagePointerEvents() {
 
 function bindKeyboardEvents() {
   window.addEventListener('keydown', (event) => {
+    if (state.booleanPreview) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        if (!state.booleanPreview.pending) cancelBooleanPreview();
+        return;
+      }
+      if (event.key === 'Enter') {
+        const insidePreviewBar = event.target instanceof Element
+          && Boolean(event.target.closest('#booleanPreviewBar'));
+        if (!insidePreviewBar && !state.booleanPreview.pending) {
+          event.preventDefault();
+          confirmBooleanPreview();
+        }
+        return;
+      }
+      return;
+    }
+
     if (event.key === 'Escape') {
       if (!dom.confirmModal.hidden) {
         settleConfirm(false);
@@ -3404,6 +3835,9 @@ function bindKeyboardEvents() {
     } else if (key === 'g') {
       event.preventDefault();
       dom.gridToggle.click();
+    } else if (key === 'm') {
+      event.preventDefault();
+      setMultiSelect(!state.multiSelect);
     } else if (event.key === 'Delete' || event.key === 'Backspace') {
       if (state.selection.length) {
         event.preventDefault();
