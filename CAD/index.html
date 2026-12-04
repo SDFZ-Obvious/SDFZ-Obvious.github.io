@@ -15,7 +15,7 @@
       }
     } catch (_) { /* storage is optional */ }
   </script>
-  <link rel="stylesheet" href="./css/styles.css" />
+  <link rel="stylesheet" href="./css/styles.css?v=20261205b" />
   <script type="importmap">
     {
       "imports": {
@@ -181,7 +181,7 @@
                 <strong>多选模式</strong>
                 <small>依次点击实体加选</small>
               </span>
-              <span class="multi-select-switch" aria-hidden="true"></span>
+              <span class="multi-select-switch" aria-hidden="true"><span class="multi-select-knob"></span></span>
             </button>
             <p class="section-note subtle">移动端可开启多选后依次点击；桌面也可按住 <kbd>Ctrl</kbd> / <kbd>⌘</kbd>。点击布尔按钮会先生成预览，确认后执行；差集以第一个实体为基体。</p>
           </section>
@@ -466,7 +466,7 @@
           </section>
           <section>
             <h3><span>03</span>选择、布尔与历史</h3>
-            <p>点击选择；桌面按住 <kbd>Ctrl</kbd> / <kbd>⌘</kbd>，移动端开启“多选模式”后依次点按即可多选。选择两个以上实体后点击布尔按钮，会先显示半透明结果预览，确认后才执行运算。差集以第一个选中实体为基体。</p>
+            <p>点击选择；桌面按住 <kbd>Ctrl</kbd> / <kbd>⌘</kbd>，移动端开启“多选模式”后依次点按即可多选。选择两个以上实体后点击布尔按钮，会先显示结果预览：保留的最终立体保持实心不透明，待移除部分以半透明红色显示；确认后才执行运算。差集以第一个选中实体为基体。</p>
           </section>
           <section>
             <h3><span>04</span>工程图</h3>
@@ -514,6 +514,6 @@
     </div>
   </div>
 
-  <script type="module" src="./js/app.js"></script>
+  <script type="module" src="./js/app.js?v=20261205b"></script>
 </body>
 </html>

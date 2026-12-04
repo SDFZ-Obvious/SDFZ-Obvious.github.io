@@ -1869,8 +1869,25 @@ function makeBooleanGhostMaterial(color, opacity) {
     emissiveIntensity: 0.075,
     toneMapped: false,
     polygonOffset: true,
-    polygonOffsetFactor: -1,
-    polygonOffsetUnits: -1,
+    polygonOffsetFactor: 2,
+    polygonOffsetUnits: 2,
+  });
+}
+
+function makeBooleanPreviewResultMaterial(preview) {
+  const props = preview.data.materialProps;
+  return new THREE.MeshStandardMaterial({
+    color: new THREE.Color(props.color),
+    metalness: props.metalness,
+    roughness: props.roughness,
+    envMapIntensity: state.theme === 'dark' ? 0.58 : 0.5,
+    flatShading: Boolean(preview.data.flatShading),
+    side: props.doubleSided ? THREE.DoubleSide : THREE.FrontSide,
+    transparent: false,
+    opacity: 1,
+    depthWrite: true,
+    emissive: new THREE.Color('#ff8a4c'),
+    emissiveIntensity: 0.018,
   });
 }
 
@@ -1949,10 +1966,7 @@ function createBooleanPreviewVisuals(preview) {
     }
   }
 
-  const resultMaterial = makeBooleanGhostMaterial(
-    palette.result,
-    preview.operation === 'intersect' ? 0.32 : 0.28,
-  );
+  const resultMaterial = makeBooleanPreviewResultMaterial(preview);
   const resultMesh = new THREE.Mesh(preview.data.geometry, resultMaterial);
   resultMesh.name = 'boolean-preview-result';
   resultMesh.position.copy(preview.data.center);
@@ -2044,18 +2058,18 @@ function updateBooleanPreviewBar(preview) {
     dom.booleanPreviewSub.textContent = `从「${preview.baseName}」减去 ${count - 1} 个实体 · 拖动视窗检查结果`;
     dom.booleanPreviewLegend.innerHTML = `
       <span class="boolean-preview-legend-item"><i class="boolean-preview-dot remove"></i>半透明红 = 将移除</span>
-      <span class="boolean-preview-legend-item"><i class="boolean-preview-dot"></i>高亮 = 最终结果</span>
+      <span class="boolean-preview-legend-item"><i class="boolean-preview-dot"></i>实心 = 保留结果</span>
     `;
   } else if (preview.operation === 'intersect') {
     dom.booleanPreviewSub.textContent = `${count} 个实体的公共体积 · 拖动视窗检查结果`;
     dom.booleanPreviewLegend.innerHTML = `
       <span class="boolean-preview-legend-item"><i class="boolean-preview-dot remove"></i>半透明 = 将移除</span>
-      <span class="boolean-preview-legend-item"><i class="boolean-preview-dot"></i>高亮 = 保留交集</span>
+      <span class="boolean-preview-legend-item"><i class="boolean-preview-dot"></i>实心 = 保留交集</span>
     `;
   } else {
     dom.booleanPreviewSub.textContent = `合并 ${count} 个实体 · 拖动视窗检查结果`;
     dom.booleanPreviewLegend.innerHTML = `
-      <span class="boolean-preview-legend-item"><i class="boolean-preview-dot"></i>高亮 = 并集结果</span>
+      <span class="boolean-preview-legend-item"><i class="boolean-preview-dot"></i>实心 = 并集结果</span>
     `;
   }
   dom.booleanPreviewConfirm.textContent = `执行${op.label}`;
