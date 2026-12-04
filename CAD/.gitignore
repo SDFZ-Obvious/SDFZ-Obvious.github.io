@@ -1,0 +1,14 @@
+# local test / tooling artifacts
+.chrome-*/
+.test-assets/
+node_modules/
+*.log
+
+# design previews and generated exports
+shot*.png
+drawing*.png
+print-test.pdf
+
+# OS files
+.DS_Store
+Thumbs.db
