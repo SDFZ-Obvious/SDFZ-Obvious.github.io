@@ -365,7 +365,7 @@
             <h2 id="drawingTitle">零件工程图</h2>
             <span class="preview-tag" id="drawingMethodTag">第一角法</span>
           </div>
-          <p>三视图由当前可见实体实时投影生成 · 相贯线自动计算 · 尺寸单位 mm</p>
+          <p>三视图由当前可见实体实时投影生成 · 对称轴与相贯线自动识别 · 尺寸单位 mm</p>
         </div>
         <div class="drawing-head-actions">
           <button class="btn ghost compact" id="downloadSvgBtn" title="下载矢量工程图">
@@ -392,8 +392,8 @@
           </select>
         </div>
         <label class="toggle-line"><input type="checkbox" id="drawingDims" checked /><span class="checkbox-ui"></span>尺寸标注</label>
-        <label class="toggle-line"><input type="checkbox" id="drawingHidden" checked /><span class="checkbox-ui"></span>不可见轮廓线</label>
-        <label class="toggle-line"><input type="checkbox" id="drawingCenters" checked /><span class="checkbox-ui"></span>中心线</label>
+        <label class="toggle-line" title="所有被遮挡的轮廓、特征边与相贯线均以虚线显示"><input type="checkbox" id="drawingHidden" checked /><span class="checkbox-ui"></span>不可见线</label>
+        <label class="toggle-line" title="显示回转中心线与对称图形的对称轴"><input type="checkbox" id="drawingCenters" checked /><span class="checkbox-ui"></span>中心线</label>
         <span class="drawing-options-spacer"></span>
         <span class="drawing-scale-note">自动比例 · 线型按制图惯例</span>
       </div>
@@ -401,8 +401,8 @@
         <div class="drawing-paper" id="drawingSheet"></div>
       </div>
       <div class="drawing-dialog-foot">
-        <span><i class="line-swatch solid"></i>可见轮廓<i class="line-swatch dashed"></i>不可见轮廓<i class="line-swatch centerline"></i>中心线</span>
-        <span>自动相贯线 · 粗实线 0.38 mm · 细实线 0.20 mm · A3 横向</span>
+        <span><i class="line-swatch solid"></i>可见轮廓<i class="line-swatch dashed"></i>不可见线<i class="line-swatch centerline"></i>中心线 / 对称轴</span>
+        <span>自动对称轴 / 相贯线 · 粗实线 0.38 mm · 细实线 0.20 mm · A3 横向</span>
       </div>
     </div>
   </div>
@@ -444,7 +444,7 @@
           </section>
           <section>
             <h3><span>04</span>工程图</h3>
-            <p>右下角实时显示三视图。点击“生成工程图”查看 A3 图纸；相互贯穿的实体会自动绘制相贯线，并可切换尺寸、虚线、中心线，导出 SVG、PNG 或打印为 PDF。</p>
+            <p>右下角实时显示三视图。点击“生成工程图”查看 A3 图纸；所有被遮挡线自动转为虚线，内部被遮挡的相贯线使用独立虚线段；对称图形自动绘制点画线对称轴，相互贯穿的实体自动绘制相贯线。可切换尺寸、不可见线、中心线 / 对称轴，并导出 SVG、PNG 或打印为 PDF。</p>
           </section>
           <section>
             <h3><span>05</span>材质与显示</h3>

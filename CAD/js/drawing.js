@@ -362,6 +362,244 @@ function makeViewRecord(def) {
   };
 }
 
+/* -------------------------------------------------------------------------
+   Symmetry axes
+   ------------------------------------------------------------------------- */
+
+/**
+ * The projected feature/silhouette linework is a good proxy for the 2D figure
+ * seen in a view. It is deduplicated (front and back edges often overlap in an
+ * orthographic projection) and then tested for reflection symmetry.
+ */
+function addLineworkSegment(shape, ax, ay, bx, by) {
+  const length = Math.hypot(bx - ax, by - ay);
+  if (!Number.isFinite(length) || length < 1e-6) return;
+  const q = 10000;
+  let x1 = Math.round(ax * q);
+  let y1 = Math.round(ay * q);
+  let x2 = Math.round(bx * q);
+  let y2 = Math.round(by * q);
+  if (x1 > x2 || (x1 === x2 && y1 > y2)) {
+    [x1, x2] = [x2, x1];
+    [y1, y2] = [y2, y1];
+  }
+  const key = `${x1},${y1},${x2},${y2}`;
+  if (shape.segmentKeys.has(key)) return;
+  shape.segmentKeys.add(key);
+  shape.segments.push([ax, ay, bx, by]);
+
+  const addPoint = (x, y) => {
+    const pk = `${Math.round(x * q)},${Math.round(y * q)}`;
+    if (shape.pointKeys.has(pk)) return;
+    shape.pointKeys.add(pk);
+    shape.points.push([x, y]);
+  };
+  addPoint(ax, ay);
+  addPoint(bx, by);
+}
+
+function segmentDistanceSq(px, py, ax, ay, bx, by) {
+  const vx = bx - ax;
+  const vy = by - ay;
+  const len2 = vx * vx + vy * vy;
+  if (len2 <= 1e-20) {
+    const dx = px - ax;
+    const dy = py - ay;
+    return dx * dx + dy * dy;
+  }
+  let t = ((px - ax) * vx + (py - ay) * vy) / len2;
+  t = clamp(t, 0, 1);
+  const dx = px - (ax + vx * t);
+  const dy = py - (ay + vy * t);
+  return dx * dx + dy * dy;
+}
+
+function buildLineworkGrid(shape) {
+  const cell = Math.max(shape.tol * 5, shape.span / 30);
+  const originU = shape.minU - shape.tol * 2;
+  const originV = shape.minV - shape.tol * 2;
+  const grid = new Map();
+  for (let index = 0; index < shape.segments.length; index += 1) {
+    const [ax, ay, bx, by] = shape.segments[index];
+    const minX = Math.min(ax, bx) - shape.tol;
+    const maxX = Math.max(ax, bx) + shape.tol;
+    const minY = Math.min(ay, by) - shape.tol;
+    const maxY = Math.max(ay, by) + shape.tol;
+    const ix0 = Math.floor((minX - originU) / cell);
+    const ix1 = Math.floor((maxX - originU) / cell);
+    const iy0 = Math.floor((minY - originV) / cell);
+    const iy1 = Math.floor((maxY - originV) / cell);
+    for (let ix = ix0; ix <= ix1; ix += 1) {
+      for (let iy = iy0; iy <= iy1; iy += 1) {
+        const key = `${ix},${iy}`;
+        let list = grid.get(key);
+        if (!list) {
+          list = [];
+          grid.set(key, list);
+        }
+        list.push(index);
+      }
+    }
+  }
+  shape.grid = { grid, cell, originU, originV };
+}
+
+function prepareLineworkShape(shape) {
+  if (shape.prepared) return shape.prepared;
+  if (shape.segments.length < 3 || shape.points.length < 3) {
+    shape.prepared = false;
+    return false;
+  }
+  let minU = Infinity, maxU = -Infinity, minV = Infinity, maxV = -Infinity;
+  for (const [u, v] of shape.points) {
+    if (u < minU) minU = u;
+    if (u > maxU) maxU = u;
+    if (v < minV) minV = v;
+    if (v > maxV) maxV = v;
+  }
+  shape.minU = minU;
+  shape.maxU = maxU;
+  shape.minV = minV;
+  shape.maxV = maxV;
+  shape.width = maxU - minU;
+  shape.height = maxV - minV;
+  shape.span = Math.max(shape.width, shape.height, 1e-6);
+  shape.tol = Math.max(0.02, Math.min(1.0, shape.span * 0.0012));
+  buildLineworkGrid(shape);
+  shape.prepared = true;
+  return true;
+}
+
+function lineworkHasSegmentNear(shape, u, v) {
+  const { grid, cell, originU, originV } = shape.grid;
+  const ix = Math.floor((u - originU) / cell);
+  const iy = Math.floor((v - originV) / cell);
+  const toleranceSq = shape.tol * shape.tol;
+  for (let ox = -1; ox <= 1; ox += 1) {
+    for (let oy = -1; oy <= 1; oy += 1) {
+      const list = grid.get(`${ix + ox},${iy + oy}`);
+      if (!list) continue;
+      for (const index of list) {
+        const [ax, ay, bx, by] = shape.segments[index];
+        if (segmentDistanceSq(u, v, ax, ay, bx, by) <= toleranceSq) return true;
+      }
+    }
+  }
+  return false;
+}
+
+function findLineworkSymmetry(shape, dx, dy) {
+  if (!prepareLineworkShape(shape)) return null;
+  const length = Math.hypot(dx, dy);
+  if (length < 1e-6) return null;
+  const ux = dx / length;
+  const uy = dy / length;
+  const nx = -uy;
+  const ny = ux;
+
+  let offsetMin = Infinity;
+  let offsetMax = -Infinity;
+  for (const [u, v] of shape.points) {
+    const n = u * nx + v * ny;
+    if (n < offsetMin) offsetMin = n;
+    if (n > offsetMax) offsetMax = n;
+  }
+  if (offsetMax - offsetMin < shape.tol * 2) return null;
+  const offset = (offsetMin + offsetMax) / 2;
+
+  for (const [ax, ay, bx, by] of shape.segments) {
+    const segmentLength = Math.hypot(bx - ax, by - ay);
+    const steps = clamp(
+      Math.ceil(segmentLength / Math.max(shape.tol * 5, shape.span * 0.015)),
+      2,
+      12,
+    );
+    for (let i = 0; i <= steps; i += 1) {
+      const t = i / steps;
+      const px = ax + (bx - ax) * t;
+      const py = ay + (by - ay) * t;
+      const signed = px * nx + py * ny - offset;
+      const rx = px - 2 * signed * nx;
+      const ry = py - 2 * signed * ny;
+      if (!lineworkHasSegmentNear(shape, rx, ry)) return null;
+    }
+  }
+
+  let tMin = Infinity;
+  let tMax = -Infinity;
+  for (const [u, v] of shape.points) {
+    const t = u * ux + v * uy;
+    if (t < tMin) tMin = t;
+    if (t > tMax) tMax = t;
+  }
+  if (!Number.isFinite(tMin) || tMax - tMin < shape.tol * 2) return null;
+
+  return {
+    dx: ux,
+    dy: uy,
+    offset,
+    au: offset * nx + ux * tMin,
+    av: offset * ny + uy * tMin,
+    bu: offset * nx + ux * tMax,
+    bv: offset * ny + uy * tMax,
+  };
+}
+
+function pushUniqueDirection(directions, dx, dy) {
+  const length = Math.hypot(dx, dy);
+  if (length < 1e-6) return;
+  const ux = dx / length;
+  const uy = dy / length;
+  for (const [ex, ey] of directions) {
+    if (Math.abs(ex * ux + ey * uy) > 0.9995) return;
+  }
+  directions.push([ux, uy]);
+}
+
+function centerlineCoversAxis(view, axis, objectTolerance) {
+  const axisLength = Math.hypot(axis.bu - axis.au, axis.bv - axis.av);
+  if (axisLength < 1e-6) return false;
+  const midU = (axis.au + axis.bu) / 2;
+  const midV = (axis.av + axis.bv) / 2;
+  // The line's equation, used to detect coincident longer centre lines.
+  const nx = -axis.dy;
+  const ny = axis.dx;
+  const offset = midU * nx + midV * ny;
+  const coverTol = Math.max(objectTolerance * 3, 0.04);
+
+  for (const line of view.centerlines) {
+    if (line.kind === 'cross') {
+      if (Math.abs(axis.dx) < 0.02) {
+        const armLength = line.vMax - line.vMin;
+        if (armLength >= axisLength * 0.7 && Math.abs(midU - line.u) <= coverTol) return true;
+      } else if (Math.abs(axis.dy) < 0.02) {
+        const armLength = line.uMax - line.uMin;
+        if (armLength >= axisLength * 0.7 && Math.abs(midV - line.v) <= coverTol) return true;
+      }
+    } else {
+      const ex = line.bu - line.au;
+      const ey = line.bv - line.av;
+      const existingLength = Math.hypot(ex, ey);
+      if (existingLength < 1e-6) continue;
+      if (Math.abs((ex / existingLength) * axis.dx + (ey / existingLength) * axis.dy) < 0.999) continue;
+      const existingMidU = (line.au + line.bu) / 2;
+      const existingMidV = (line.av + line.bv) / 2;
+      if (Math.abs(existingMidU * nx + existingMidV * ny - offset) > coverTol) continue;
+      if (existingLength >= axisLength * 0.7) return true;
+    }
+  }
+  return false;
+}
+
+function hasFullCenterlineCross(view, shape) {
+  for (const line of view.centerlines) {
+    if (line.kind !== 'cross') continue;
+    if ((line.uMax - line.uMin) >= shape.width * 0.82
+      && (line.vMax - line.vMin) >= shape.height * 0.82) return true;
+  }
+  return false;
+}
+
 function makeOccluder(view, diagonal) {
   if (!view.tris.length) return () => false;
   const N = clamp(Math.ceil(Math.sqrt(view.tris.length) * 1.1), 24, 76);
@@ -384,7 +622,7 @@ function makeOccluder(view, diagonal) {
     }
   }
 
-  const tolerance = Math.max(diagonal * 0.00045, 1e-4);
+  const tolerance = Math.max(diagonal * 0.00022, 8e-5);
 
   return function occluded(u, v, depth) {
     const ix = clamp(Math.floor(((u - uMin) / spanU) * N), 0, N - 1);
@@ -412,8 +650,8 @@ function makeOccluder(view, diagonal) {
 function splitEdgeVisibility(a, b, depthA, depthB, occluded, diagonal) {
   const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
   if (len < 1e-8) return [];
-  const step = Math.max(diagonal / 72, 1e-7);
-  const samples = clamp(Math.ceil(len / step), 3, 48);
+  const step = Math.max(diagonal / 120, 1e-7);
+  const samples = clamp(Math.ceil(len / step), 6, 160);
 
   const hiddenAt = (t) => {
     const u = a[0] + (b[0] - a[0]) * t;
@@ -918,6 +1156,7 @@ export class DrawingEngine {
     }
 
     const matrix = new Matrix3();
+    const lineworkShapes = new Map();
     for (const entry of geoms) {
       const { item, mesh, data } = entry;
       const m = mesh.matrixWorld.elements;
@@ -943,6 +1182,27 @@ export class DrawingEngine {
             dx * wx + dy * wy + dz * wz,
           ];
         };
+
+        let viewShapes = lineworkShapes.get(view.def.key);
+        if (!viewShapes) {
+          viewShapes = new Map();
+          lineworkShapes.set(view.def.key, viewShapes);
+        }
+        const linework = {
+          all: {
+            segments: [],
+            segmentKeys: new Set(),
+            points: [],
+            pointKeys: new Set(),
+          },
+          outline: {
+            segments: [],
+            segmentKeys: new Set(),
+            points: [],
+            pointKeys: new Set(),
+          },
+        };
+        viewShapes.set(item.id, linework);
 
         const range = { uMin: Infinity, uMax: -Infinity, vMin: Infinity, vMax: -Infinity };
         const localTris = data.positions;
@@ -999,6 +1259,8 @@ export class DrawingEngine {
             dA: A[2],
             dB: B[2],
           });
+          addLineworkSegment(linework.all, A[0], A[1], B[0], B[1]);
+          if (silhouette) addLineworkSegment(linework.outline, A[0], A[1], B[0], B[1]);
         }
       }
     }
@@ -1056,6 +1318,7 @@ export class DrawingEngine {
             b: [bu, bv],
             dA: ad,
             dB: bd,
+            kind: 'intersection',
           });
         }
       }
@@ -1092,6 +1355,7 @@ export class DrawingEngine {
             b: [projected[1][0], projected[1][1]],
             dA: projected[0][2],
             dB: projected[1][2],
+            kind: 'intersection',
           });
         }
       }
@@ -1103,9 +1367,13 @@ export class DrawingEngine {
       for (const edge of view.edgeCandidates) {
         const pieces = splitEdgeVisibility(edge.a, edge.b, edge.dA, edge.dB, occluded, globalDiag);
         for (const piece of pieces) {
+          piece.kind = edge.kind || 'edge';
           view.segments.push(piece);
-          if (piece.hidden) view.hiddenCount += 1;
-          else view.visibleCount += 1;
+          if (piece.hidden) {
+            view.hiddenCount += 1;
+          } else {
+            view.visibleCount += 1;
+          }
         }
         edgeTotal += 1;
       }
@@ -1195,6 +1463,83 @@ export class DrawingEngine {
             v: (vMin + vMax) / 2,
             uMin, uMax, vMin, vMax,
           });
+        }
+      }
+    }
+
+    // Symmetry axes for every symmetric projected figure, including plates,
+    // prisms, pyramids and boolean/imported bodies. Circular primitives keep
+    // their standard centre marks from above to avoid drawing every symmetry
+    // axis of an approximated circle.
+    for (const entry of geoms) {
+      const { item, mesh } = entry;
+      const m = mesh.matrixWorld.elements;
+      for (const view of views) {
+        if (!view.objRanges.has(item.id)) continue;
+        const linework = lineworkShapes.get(view.def.key)?.get(item.id);
+        if (!linework) continue;
+        // Symmetry belongs to the outer projected figure. Internal feature
+        // edges (hole walls, step edges) must not cancel an otherwise valid
+        // symmetry axis; fall back to full linework if a view has no
+        // sufficiently complete silhouette.
+        const shape = linework.outline.segments.length >= 3 ? linework.outline : linework.all;
+        if (shape.segments.length < 3 || shape.segments.length > 12000) continue;
+        if (!prepareLineworkShape(shape)) continue;
+        if (hasFullCenterlineCross(view, shape)) continue;
+
+        const directions = [];
+        pushUniqueDirection(directions, 0, 1);
+        pushUniqueDirection(directions, 1, 0);
+
+        if (!CIRCULAR_TYPES.has(item.type)) {
+          const projectDir = (x, y, z) => {
+            const u = view.def.u[0] * x + view.def.u[1] * y + view.def.u[2] * z;
+            const v = view.def.v[0] * x + view.def.v[1] * y + view.def.v[2] * z;
+            if (Math.hypot(u, v) > 0.12) pushUniqueDirection(directions, u, v);
+          };
+          projectDir(m[0], m[1], m[2]);
+          projectDir(m[4], m[5], m[6]);
+          projectDir(m[8], m[9], m[10]);
+
+          let meanU = 0;
+          let meanV = 0;
+          for (const [u, v] of shape.points) {
+            meanU += u;
+            meanV += v;
+          }
+          meanU /= shape.points.length;
+          meanV /= shape.points.length;
+          let cxx = 0;
+          let cxy = 0;
+          let cyy = 0;
+          for (const [u, v] of shape.points) {
+            const du = u - meanU;
+            const dv = v - meanV;
+            cxx += du * du;
+            cxy += du * dv;
+            cyy += dv * dv;
+          }
+          if (cxx + cyy > 1e-8) {
+            const theta = 0.5 * Math.atan2(2 * cxy, cxx - cyy);
+            pushUniqueDirection(directions, Math.cos(theta), Math.sin(theta));
+            pushUniqueDirection(directions, -Math.sin(theta), Math.cos(theta));
+          }
+        }
+
+        let added = 0;
+        for (const [dx, dy] of directions) {
+          if (added >= 2) break;
+          const axis = findLineworkSymmetry(shape, dx, dy);
+          if (!axis) continue;
+          if (centerlineCoversAxis(view, axis, shape.tol)) continue;
+          view.centerlines.push({
+            kind: 'line',
+            au: axis.au, av: axis.av,
+            bu: axis.bu, bv: axis.bv,
+            u: (axis.au + axis.bu) / 2,
+            v: (axis.av + axis.bv) / 2,
+          });
+          added += 1;
         }
       }
     }
@@ -1346,6 +1691,7 @@ export class DrawingEngine {
     svg.push(`<style>
       .edge{fill:none;stroke:#1d2329;stroke-width:${edgeWidth};stroke-linecap:round;stroke-linejoin:round}
       .hidden{fill:none;stroke:#1d2329;stroke-width:${hiddenWidth};stroke-linecap:round;stroke-dasharray:${isSheet ? '2.2 1.25' : '3 1.8'};fill-rule:evenodd}
+      .hidden-intersection{fill:none;stroke:#1d2329;stroke-width:${hiddenWidth};stroke-linecap:round;stroke-dasharray:${isSheet ? '2.8 1.35' : '3.6 1.7'}}
       .center{fill:none;stroke:#4b5560;stroke-width:${centerWidth};stroke-linecap:round;stroke-dasharray:${isSheet ? '7 1.6 1.1 1.6' : '8 2 1.4 2'}}
       .dim-line{fill:none;stroke:#2e3842;stroke-width:${dimWidth};stroke-linecap:round}
       .dimtext{font-family:${fontMain};font-size:${isSheet ? 3.1 : 4.3}px;fill:#161b20;font-weight:600;letter-spacing:.2px;paint-order:stroke;stroke:#ffffff;stroke-width:${isSheet ? 0.9 : 1.4};stroke-linejoin:round}
@@ -1357,10 +1703,15 @@ export class DrawingEngine {
     </style>`);
     svg.push(`<rect width="${canvasW}" height="${canvasH}" fill="#ffffff"/>`);
 
-    // Hidden first, centre lines, then crisp visible outlines on top.
+    // Hidden contours first, centre lines, then internal intersection curves.
+    // The last group is kept as its own dashed layer so a centreline cannot
+    // obscure an invisible 相贯线; visible outlines still take precedence.
     for (const rv of renderedViews) {
       if (!withHidden) break;
-      const path = this._segmentsToPath(rv.view.segments, true, rv.tx, rv.ty);
+      const path = this._segmentsToPath(
+        rv.view.segments.filter((segment) => segment.hidden && segment.kind !== 'intersection'),
+        true, rv.tx, rv.ty,
+      );
       if (path) svg.push(`<path class="hidden" d="${path}"/>`);
     }
     if (withCenterlines) {
@@ -1388,6 +1739,15 @@ export class DrawingEngine {
             svg.push(`<path class="center" d="M${num(x1)} ${num(y1)}L${num(x2)} ${num(y2)}"/>`);
           }
         }
+      }
+    }
+    if (withHidden) {
+      for (const rv of renderedViews) {
+        const path = this._segmentsToPath(
+          rv.view.segments.filter((segment) => segment.hidden && segment.kind === 'intersection'),
+          true, rv.tx, rv.ty,
+        );
+        if (path) svg.push(`<path class="hidden-intersection" d="${path}"/>`);
       }
     }
     for (const rv of renderedViews) {
@@ -1551,7 +1911,7 @@ export class DrawingEngine {
     svg.push(`</g>`);
 
     svg.push(`<text class="note" x="${frameX + 12}" y="${canvasH - 21}">未注尺寸单位：mm　·　未注公差按 GB/T 1804-m</text>`);
-    svg.push(`<text class="note" x="${frameX + 12}" y="${canvasH - 16}">线型：粗实线—可见轮廓　虚线—不可见轮廓　点画线—中心线</text>`);
+    svg.push(`<text class="note" x="${frameX + 12}" y="${canvasH - 16}">线型：粗实线—可见轮廓　虚线—不可见线　点画线—对称轴 / 中心线</text>`);
     svg.push(`<text class="note" x="${frameX + 12}" y="${canvasH - 11}">本图由 LINE FORM 根据三维模型自动生成，用于设计表达与校核。</text>`);
     svg.push(`<text x="${canvasW - 16}" y="${frameY + 7}" text-anchor="end" font-family="${fontMono}" font-size="2.3" fill="#9aa4af" letter-spacing=".8">A3 · ${canvasW} × ${canvasH} mm</text>`);
   }
