@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f5f2ea" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0e1216" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="单词机">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>单词机 · 新视野大学英语 1（U6–U8）</title>
+<style>
+:root{
+  --ui:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+  --serif:"Iowan Old Style","Palatino Linotype","Book Antiqua",Georgia,"Times New Roman","Songti SC",serif;
+  --bg:#f5f2ea; --card:#fffdf8; --ink:#1b1a17; --muted:#8b8478; --faint:#a79f91;
+  --line:#e8e2d6; --opt:#fffefb; --opt-hover:#faf7ef;
+  --accent:#0f766e; --accent-2:#0b5c56; --accent-soft:rgba(15,118,110,.12); --on-accent:#ffffff;
+  --ok:#1f8a5b; --ok-bg:#e9f6ef; --ok-ink:#14603c;
+  --bad:#c2453f; --bad-bg:#fdecea; --bad-ink:#8a1f1a;
+  --warn-bg:#fff8e6; --warn-line:#ecd9a6; --warn-ink:#7a5a12;
+  --shadow:0 18px 40px -24px rgba(46,38,22,.55), 0 2px 8px -4px rgba(46,38,22,.12);
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#0e1216; --card:#151b21; --ink:#ecebe4; --muted:#8f99a3; --faint:#6b747d;
+    --line:#242d36; --opt:#1a222a; --opt-hover:#1f2831;
+    --accent:#2dd4bf; --accent-2:#5eead4; --accent-soft:rgba(45,212,191,.14); --on-accent:#04231f;
+    --ok:#34d399; --ok-bg:rgba(52,211,153,.13); --ok-ink:#a7f3d0;
+    --bad:#f87171; --bad-bg:rgba(248,113,113,.13); --bad-ink:#fecaca;
+    --warn-bg:rgba(212,168,67,.12); --warn-line:rgba(212,168,67,.35); --warn-ink:#f0d9a0;
+    --shadow:0 18px 40px -24px rgba(0,0,0,.85), 0 2px 8px -4px rgba(0,0,0,.5);
+  }
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0;min-height:100dvh;background:var(--bg);color:var(--ink);
+  font-family:var(--ui);-webkit-font-smoothing:antialiased;
+  background-image:radial-gradient(120% 70% at 50% -12%, var(--accent-soft), transparent 62%);
+  background-repeat:no-repeat;
+}
+button{font-family:inherit;color:inherit;touch-action:manipulation}
+.app{
+  max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:12px;
+  padding:calc(14px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));
+  min-height:100dvh;
+}
+/* ---------- header ---------- */
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.mono{
+  width:38px;height:38px;flex:0 0 38px;border-radius:12px;display:grid;place-items:center;
+  background:var(--accent);color:var(--on-accent);font-weight:700;font-size:19px;
+  box-shadow:0 6px 14px -8px var(--accent);
+}
+.brand h1{margin:0;font-size:16px;font-weight:700;letter-spacing:.02em;line-height:1.15}
+.brand p{margin:2px 0 0;font-size:11px;color:var(--muted);letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.iconbtn{
+  width:38px;height:38px;flex:0 0 38px;border-radius:12px;border:1px solid var(--line);background:var(--card);
+  display:grid;place-items:center;font-size:17px;color:var(--muted);cursor:pointer;transition:.18s;
+}
+.iconbtn:active{transform:scale(.94)}
+/* ---------- chips ---------- */
+.chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px 0;margin:0 -2px}
+.chips::-webkit-scrollbar{display:none}
+.chip{
+  flex:0 0 auto;border:1px solid var(--line);background:var(--card);border-radius:999px;
+  padding:8px 13px;font-size:13px;font-weight:600;color:var(--muted);cursor:pointer;
+  display:flex;align-items:center;gap:6px;transition:.18s;white-space:nowrap;
+}
+.chip em{font-style:normal;font-size:11px;font-weight:500;color:var(--faint)}
+.chip.is-on{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.chip.is-on em{color:var(--bg);opacity:.62}
+/* ---------- tabs ---------- */
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--line);padding:4px;border-radius:14px}
+.tab{
+  border:0;background:transparent;border-radius:11px;padding:10px 8px;font-size:14px;font-weight:600;
+  color:var(--muted);cursor:pointer;transition:.2s;
+}
+.tab.is-on{background:var(--card);color:var(--ink);box-shadow:0 2px 6px -3px rgba(0,0,0,.25)}
+/* ---------- progress ---------- */
+.progress{height:5px;border-radius:99px;background:var(--line);overflow:hidden}
+.progress span{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--accent),var(--accent-2));transition:width .3s ease}
+.meta{display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted);letter-spacing:.02em;margin-top:-4px}
+/* ---------- card ---------- */
+.card{
+  background:var(--card);border:1px solid var(--line);border-radius:26px;
+  padding:52px 16px 18px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:14px;
+  justify-content:center;flex:1 0 auto;min-height:330px;position:relative;overflow:hidden;
+}
+.card.enter{animation:cardIn .3s cubic-bezier(.2,.7,.3,1) both}
+@keyframes cardIn{from{opacity:0;transform:translateY(10px) scale(.995)}to{opacity:1;transform:none}}
+.qhead{display:flex;align-items:center;justify-content:space-between;gap:8px;position:absolute;top:15px;left:16px;right:16px}
+.tag{font-size:11px;font-weight:700;letter-spacing:.06em;color:var(--accent);background:var(--accent-soft);padding:4px 8px;border-radius:7px}
+.hint{font-size:11.5px;color:var(--faint)}
+.wordline{display:flex;align-items:center;gap:10px;justify-content:center;margin-top:2px}
+.word{
+  margin:0;font-family:var(--serif);font-weight:700;font-size:clamp(30px,9.4vw,42px);
+  line-height:1.12;letter-spacing:.005em;text-align:center;word-break:break-word;
+}
+.spk{
+  flex:0 0 34px;width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:var(--opt);
+  display:grid;place-items:center;font-size:15px;cursor:pointer;transition:.16s;
+}
+.spk:active{transform:scale(.9)}
+.spk.sm{width:28px;height:28px;flex-basis:28px;font-size:13px}
+.ipa{text-align:center;color:var(--muted);font-size:14.5px;letter-spacing:.02em;margin-top:-6px}
+.opts{display:flex;flex-direction:column;gap:9px}
+.opt{
+  display:flex;align-items:center;width:100%;min-height:50px;padding:12px 15px;text-align:left;
+  border:1px solid var(--line);background:var(--opt);border-radius:15px;
+  font-size:16px;font-weight:500;line-height:1.4;cursor:pointer;
+  transition:background .18s,border-color .18s,color .18s,transform .08s,opacity .2s;
+}
+.opt:active{transform:scale(.988)}
+@media (hover:hover){.opt:hover{background:var(--opt-hover);border-color:var(--faint)}}
+.opt.none{border-style:dashed;color:var(--muted);font-size:14.5px;justify-content:center;font-weight:500}
+.opt.ok{background:var(--ok-bg);border-color:var(--ok);color:var(--ok-ink);font-weight:600}
+.opt.bad{background:var(--bad-bg);border-color:var(--bad);color:var(--bad-ink);font-weight:600}
+.opt.dim{opacity:.42}
+.opt:disabled{cursor:default}
+.fb{min-height:20px;font-size:13px;line-height:1.45;color:var(--muted);text-align:center}
+.fb.ok{color:var(--ok)}
+.fb.bad{color:var(--bad)}
+.primary{
+  width:100%;border:0;border-radius:15px;padding:14px 16px;font-size:15.5px;font-weight:700;
+  background:var(--accent);color:var(--on-accent);cursor:pointer;transition:.18s;
+  box-shadow:0 10px 22px -14px var(--accent);
+}
+.primary:active{transform:scale(.985);filter:brightness(.96)}
+.primary:disabled{opacity:.4;box-shadow:none;cursor:not-allowed}
+.ghostbtn{
+  width:100%;border:1px solid var(--line);border-radius:15px;padding:13px 16px;font-size:14.5px;font-weight:600;
+  background:transparent;color:var(--ink);cursor:pointer;transition:.18s;
+}
+.ghostbtn:active{transform:scale(.985)}
+/* ---------- typing ---------- */
+.cn{
+  font-size:clamp(21px,6.2vw,26px);font-weight:650;line-height:1.45;text-align:center;
+  margin:6px 2px 0;letter-spacing:.01em;text-wrap:balance;
+}
+.posline{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:-4px}
+.pos{font-size:11.5px;color:var(--muted);font-family:var(--serif);font-style:italic;letter-spacing:.03em}
+.len{font-size:11px;color:var(--faint);letter-spacing:.02em}
+.typeform{display:flex;flex-direction:column;gap:10px}
+.inputwrap{position:relative}
+.input{
+  width:100%;border:1.6px solid var(--line);background:var(--opt);color:var(--ink);
+  border-radius:15px;padding:15px 46px 15px 16px;font-family:var(--serif);
+  font-size:20px;font-weight:600;letter-spacing:.02em;transition:.18s;
+}
+.input::placeholder{font-family:var(--ui);font-size:14.5px;font-weight:400;color:var(--faint);letter-spacing:0}
+.input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 4px var(--accent-soft)}
+.input.ok{border-color:var(--ok);background:var(--ok-bg);color:var(--ok-ink)}
+.input.bad{border-color:var(--bad);background:var(--bad-bg);color:var(--bad-ink)}
+.clear{
+  position:absolute;right:8px;top:50%;transform:translateY(-50%);width:30px;height:30px;border:0;
+  background:transparent;color:var(--faint);font-size:19px;line-height:1;cursor:pointer;border-radius:50%;
+  transition:opacity .15s;
+}
+.input:placeholder-shown + .clear{opacity:0;pointer-events:none}
+.clear:active{background:var(--line)}
+.answer{
+  background:var(--warn-bg);border:1px dashed var(--warn-line);border-radius:14px;
+  padding:11px 14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;color:var(--warn-ink);
+  animation:cardIn .22s ease both;
+}
+.answer[hidden]{display:none}
+.alabel{font-size:11px;letter-spacing:.08em;font-weight:700;opacity:.75}
+.aword{font-family:var(--serif);font-size:20px;font-weight:700;letter-spacing:.02em}
+.aipa{font-size:12px;opacity:.75;font-family:var(--serif)}
+.shake{animation:shake .38s cubic-bezier(.36,.07,.19,.97) both}
+@keyframes shake{10%,90%{transform:translateX(-2px)}20%,80%{transform:translateX(4px)}30%,50%,70%{transform:translateX(-6px)}40%,60%{transform:translateX(6px)}}
+/* ---------- done ---------- */
+.done{display:flex;flex-direction:column;gap:14px;align-items:center;text-align:center;padding:8px 0}
+.done-emoji{font-size:40px;line-height:1}
+.done h2{margin:0;font-size:21px;letter-spacing:.01em}
+.done-sub{margin:0;font-size:13px;color:var(--muted);line-height:1.6}
+.wrongbox{width:100%;text-align:left;border:1px solid var(--line);border-radius:16px;padding:12px;background:var(--opt)}
+.wrongbox-t{font-size:11.5px;font-weight:700;color:var(--muted);letter-spacing:.06em;margin-bottom:8px}
+.wronglist{display:flex;flex-direction:column;gap:6px;max-height:190px;overflow:auto}
+.wrow{display:flex;gap:8px;align-items:baseline;font-size:12.5px;line-height:1.4}
+.wrow b{font-family:var(--serif);font-size:14px;min-width:88px}
+.wrow span{color:var(--muted);font-size:11.5px}
+.done-actions{width:100%;display:flex;flex-direction:column;gap:8px}
+/* ---------- footer ---------- */
+.foot{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:2px}
+.stat{
+  border:1px solid var(--line);background:var(--card);border-radius:14px;padding:9px 6px;
+  display:flex;flex-direction:column;align-items:center;gap:1px;
+}
+.stat b{font-size:16px;font-weight:700;letter-spacing:.01em}
+.stat span{font-size:10.5px;color:var(--muted);letter-spacing:.04em}
+.stat-btn{cursor:pointer;transition:.18s}
+.stat-btn:active{transform:scale(.97)}
+.toast{
+  position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translate(-50%,14px);
+  background:var(--ink);color:var(--bg);font-size:13px;padding:10px 16px;border-radius:999px;
+  opacity:0;pointer-events:none;transition:.22s;z-index:9;max-width:86vw;text-align:center;
+}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+/* 小屏（iPhone SE 等）压缩纵向空间，保证一屏能放下五个选项 */
+@media (max-height:720px){
+  .app{gap:9px;padding-top:calc(10px + env(safe-area-inset-top))}
+  .mono{width:34px;height:34px;flex-basis:34px;font-size:17px;border-radius:11px}
+  .brand h1{font-size:15px}
+  .brand p{font-size:10.5px}
+  .iconbtn{width:34px;height:34px;flex-basis:34px}
+  .chip{padding:7px 11px;font-size:12.5px}
+  .tab{padding:8px 8px;font-size:13.5px}
+  .card{padding:44px 14px 12px;gap:10px;min-height:280px;border-radius:22px}
+  .word{font-size:clamp(26px,8.4vw,34px)}
+  .ipa{font-size:12.5px;margin-top:-4px}
+  .opts{gap:7px}
+  .opt{min-height:44px;padding:9px 13px;font-size:15px;border-radius:13px}
+  .opt.none{font-size:13.5px}
+  .cn{font-size:20px;margin-top:0}
+  .input{padding:12px 42px 12px 14px;font-size:18px}
+  .primary{padding:12px 14px;font-size:15px}
+  .fb{min-height:17px;font-size:12px}
+  .stat{padding:7px 4px}
+  .stat b{font-size:15px}
+  .answer{padding:9px 12px}
+  .aword{font-size:18px}
+}
+@media (prefers-reduced-motion:reduce){
+  *{animation:none!important;transition:none!important}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand">
+      <span class="mono">词</span>
+      <div>
+        <h1>单词机</h1>
+        <p>新视野大学英语 1 · Unit 6–8</p>
+      </div>
+    </div>
+    <button class="iconbtn" id="resetBtn" aria-label="重新开始本组" title="重新开始本组">⟳</button>
+  </header>
+
+  <div class="chips" id="chips">
+    <button class="chip is-on" data-unit="all">全部 <em>331</em></button>
+    <button class="chip" data-unit="6">U6 <em>109</em></button>
+    <button class="chip" data-unit="7">U7 <em>119</em></button>
+    <button class="chip" data-unit="8">U8 <em>103</em></button>
+  </div>
+
+  <div class="tabs" role="tablist" aria-label="练习模式">
+    <button class="tab is-on" data-mode="en" role="tab" aria-selected="true">英译汉</button>
+    <button class="tab" data-mode="cn" role="tab" aria-selected="false">汉译英</button>
+  </div>
+
+  <div class="progress"><span id="bar"></span></div>
+  <div class="meta"><span id="counter">第 1 题</span><span id="remain"></span></div>
+
+  <main class="card" id="card" aria-live="polite"></main>
+
+  <footer class="foot">
+    <div class="stat"><b id="streakV">0</b><span>连对</span></div>
+    <div class="stat"><b id="accV">—</b><span>正确率</span></div>
+    <button class="stat stat-btn" id="wrongBtn"><b id="wrongV">0</b><span>错词本</span></button>
+  </footer>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============ 词库（新视野大学英语 1 · Unit 6–8） ============ */
+const WORDS = [{"id":"6-001","u":6,"w":"numerous","i":"ˈnjuːmərəs","p":"adj.","cn":"许多的，为数众多的","ph":0},{"id":"6-002","u":6,"w":"reliable","i":"rɪˈlaɪəbl","p":"adj.","cn":"可靠的，可信赖的","ph":0},{"id":"6-003","u":6,"w":"contrast","i":"ˈkɒntrɑːst; kənˈtrɑːst","p":"n./v.","cn":"对比，对照；形成反差","ph":0},{"id":"6-004","u":6,"w":"indicate","i":"ˈɪndɪkeɪt","p":"vt.","cn":"表明，显示；指出","ph":0},{"id":"6-005","u":6,"w":"indicator","i":"ˈɪndɪkeɪtə(r)","p":"n.","cn":"指标，指示器；迹象","ph":0},{"id":"6-006","u":6,"w":"commit","i":"kəˈmɪt","p":"vt.","cn":"承诺，投入；犯（罪），做（错事）","ph":0},{"id":"6-007","u":6,"w":"committed","i":"kəˈmɪtɪd","p":"adj.","cn":"坚定的，尽心尽力的","ph":0},{"id":"6-008","u":6,"w":"decrease","i":"dɪˈkriːs; ˈdiːkriːs","p":"v./n.","cn":"减少，降低；减少量","ph":0},{"id":"6-009","u":6,"w":"assess","i":"əˈses","p":"vt.","cn":"评估，评定；估价","ph":0},{"id":"6-010","u":6,"w":"alter","i":"ˈɔːltə(r)","p":"v.","cn":"改变，更改","ph":0},{"id":"6-011","u":6,"w":"stake","i":"steɪk","p":"n.","cn":"利害关系，赌注；股份","ph":0},{"id":"6-012","u":6,"w":"academic","i":"ˌækəˈdemɪk","p":"adj.","cn":"学术的；学业的","ph":0},{"id":"6-013","u":6,"w":"undermine","i":"ˌʌndəˈmaɪn","p":"vt.","cn":"逐渐削弱，暗中破坏","ph":0},{"id":"6-014","u":6,"w":"significant","i":"sɪɡˈnɪfɪkənt","p":"adj.","cn":"显著的，重大的；意味深长的","ph":0},{"id":"6-015","u":6,"w":"significantly","i":"sɪɡˈnɪfɪkəntli","p":"adv.","cn":"显著地，明显地","ph":0},{"id":"6-016","u":6,"w":"interfere","i":"ˌɪntəˈfɪə(r)","p":"vi.","cn":"干涉，干预；妨碍","ph":0},{"id":"6-017","u":6,"w":"overall","i":"ˌəʊvərˈɔːl","p":"adv./adj.","cn":"总的来说；全面的，总体的","ph":0},{"id":"6-018","u":6,"w":"proof","i":"pruːf","p":"n.","cn":"证据，证明","ph":0},{"id":"6-019","u":6,"w":"approximately","i":"əˈprɒksɪmətli","p":"adv.","cn":"大约，大概","ph":0},{"id":"6-020","u":6,"w":"seemingly","i":"ˈsiːmɪŋli","p":"adv.","cn":"看似，表面上","ph":0},{"id":"6-021","u":6,"w":"consistent","i":"kənˈsɪstənt","p":"adj.","cn":"一致的，始终如一的；持续的","ph":0},{"id":"6-022","u":6,"w":"toll","i":"təʊl","p":"n.","cn":"代价，损失；伤亡人数","ph":0},{"id":"6-023","u":6,"w":"given","i":"ˈɡɪvn","p":"prep./adj.","cn":"考虑到；特定的，给定的","ph":0},{"id":"6-024","u":6,"w":"indication","i":"ˌɪndɪˈkeɪʃn","p":"n.","cn":"迹象，表明；指示","ph":0},{"id":"6-025","u":6,"w":"compromise","i":"ˈkɒmprəmaɪz","p":"v./n.","cn":"损害，危及；妥协，折中","ph":0},{"id":"6-026","u":6,"w":"whereas","i":"ˌweərˈæz","p":"conj.","cn":"然而，但是；鉴于","ph":0},{"id":"6-027","u":6,"w":"marginal","i":"ˈmɑːdʒɪnl","p":"adj.","cn":"边缘的，微小的；次要的","ph":0},{"id":"6-028","u":6,"w":"withdraw","i":"wɪðˈdrɔː","p":"v.","cn":"退出，撤回；取（款）","ph":0},{"id":"6-029","u":6,"w":"striking","i":"ˈstraɪkɪŋ","p":"adj.","cn":"显著的，惊人的；引人注目的","ph":0},{"id":"6-030","u":6,"w":"generate","i":"ˈdʒenəreɪt","p":"vt.","cn":"产生，引起；生成","ph":0},{"id":"6-031","u":6,"w":"anew","i":"əˈnjuː","p":"adv.","cn":"重新，再","ph":0},{"id":"6-032","u":6,"w":"permanent","i":"ˈpɜːmənənt","p":"adj.","cn":"永久的，长期的","ph":0},{"id":"6-033","u":6,"w":"erode","i":"ɪˈrəʊd","p":"v.","cn":"侵蚀，腐蚀；逐渐削弱","ph":0},{"id":"6-034","u":6,"w":"characteristic","i":"ˌkærəktəˈrɪstɪk","p":"adj./n.","cn":"特有的，典型的；特征","ph":0},{"id":"6-035","u":6,"w":"intensive","i":"ɪnˈtensɪv","p":"adj.","cn":"密集的，集中的；强化的","ph":0},{"id":"6-036","u":6,"w":"recreation","i":"ˌrekriˈeɪʃn","p":"n.","cn":"娱乐，消遣","ph":0},{"id":"6-037","u":6,"w":"surplus","i":"ˈsɜːpləs","p":"n./adj.","cn":"剩余，盈余；过剩的","ph":0},{"id":"6-038","u":6,"w":"accustomed","i":"əˈkʌstəmd","p":"adj.","cn":"习惯于…的，惯常的","ph":0},{"id":"6-039","u":6,"w":"depress","i":"dɪˈpres","p":"vt.","cn":"使沮丧；使下降，抑制","ph":0},{"id":"6-040","u":6,"w":"convention","i":"kənˈvenʃn","p":"n.","cn":"惯例，习俗；大会","ph":0},{"id":"6-041","u":6,"w":"controversial","i":"ˌkɒntrəˈvɜːʃl","p":"adj.","cn":"有争议的","ph":0},{"id":"6-042","u":6,"w":"conventional","i":"kənˈvenʃənl","p":"adj.","cn":"传统的，常规的；因循守旧的","ph":0},{"id":"6-043","u":6,"w":"formative","i":"ˈfɔːmətɪv","p":"adj.","cn":"性格形成期的，影响发展的","ph":0},{"id":"6-044","u":6,"w":"abandon","i":"əˈbændən","p":"vt.","cn":"放弃，抛弃","ph":0},{"id":"6-045","u":6,"w":"appealing","i":"əˈpiːlɪŋ","p":"adj.","cn":"有吸引力的，诱人的","ph":0},{"id":"6-046","u":6,"w":"myth","i":"mɪθ","p":"n.","cn":"神话；错误的观念","ph":0},{"id":"6-047","u":6,"w":"resolve","i":"rɪˈzɒlv","p":"v./n.","cn":"决心，决定；解决；决心","ph":0},{"id":"6-048","u":6,"w":"soar","i":"sɔː(r)","p":"vi.","cn":"猛增，飙升；高飞","ph":0},{"id":"6-049","u":6,"w":"frank","i":"fræŋk","p":"adj.","cn":"坦率的，直白的","ph":0},{"id":"6-050","u":6,"w":"vigorous","i":"ˈvɪɡərəs","p":"adj.","cn":"有力的，强烈的；精力充沛的","ph":0},{"id":"6-051","u":6,"w":"absorb","i":"əbˈsɔːb","p":"vt.","cn":"承担（费用）；吸收；使专心","ph":0},{"id":"6-052","u":6,"w":"tremendous","i":"trəˈmendəs","p":"adj.","cn":"巨大的；极好的","ph":0},{"id":"6-053","u":6,"w":"relevant","i":"ˈreləvənt","p":"adj.","cn":"相关的，有关的","ph":0},{"id":"6-054","u":6,"w":"spite","i":"spaɪt","p":"n.","cn":"恶意（in spite of 尽管）","ph":0},{"id":"6-055","u":6,"w":"obstacle","i":"ˈɒbstəkl","p":"n.","cn":"障碍，阻碍","ph":0},{"id":"6-056","u":6,"w":"collective","i":"kəˈlektɪv","p":"adj.","cn":"集体的，共同的","ph":0},{"id":"6-057","u":6,"w":"collectively","i":"kəˈlektɪvli","p":"adv.","cn":"集体地，共同地","ph":0},{"id":"6-058","u":6,"w":"claim","i":"kleɪm","p":"v./n.","cn":"声称，主张；索取；说法","ph":0},{"id":"6-059","u":6,"w":"bulge","i":"bʌldʒ","p":"vi.","cn":"鼓起，凸出；（眼睛）瞪大","ph":0},{"id":"6-060","u":6,"w":"tuition","i":"tjuˈɪʃn","p":"n.","cn":"学费；教学，讲授","ph":0},{"id":"6-061","u":6,"w":"tutor","i":"ˈtjuːtə(r)","p":"n./v.","cn":"家庭教师，辅导教师；辅导","ph":0},{"id":"6-062","u":6,"w":"startle","i":"ˈstɑːtl","p":"vt.","cn":"使吃惊，使吓一跳","ph":0},{"id":"6-063","u":6,"w":"necessity","i":"nəˈsesəti","p":"n.","cn":"必需品；必要性","ph":0},{"id":"6-064","u":6,"w":"luxury","i":"ˈlʌkʃəri","p":"n.","cn":"奢侈；奢侈品","ph":0},{"id":"6-065","u":6,"w":"glimpse","i":"ɡlɪmps","p":"n./vt.","cn":"一瞥；瞥见","ph":0},{"id":"6-066","u":6,"w":"aware","i":"əˈweə(r)","p":"adj.","cn":"意识到的，知道的","ph":0},{"id":"6-067","u":6,"w":"influential","i":"ˌɪnfluˈenʃl","p":"adj.","cn":"有影响力的","ph":0},{"id":"6-068","u":6,"w":"illustrate","i":"ˈɪləstreɪt","p":"vt.","cn":"说明，表明；举例说明","ph":0},{"id":"6-069","u":6,"w":"cite","i":"saɪt","p":"vt.","cn":"引用，引证","ph":0},{"id":"6-070","u":6,"w":"dropout","i":"ˈdrɒpaʊt","p":"n.","cn":"辍学者；辍学","ph":0},{"id":"6-071","u":6,"w":"evidence","i":"ˈevɪdəns","p":"n.","cn":"证据，证明","ph":0},{"id":"6-072","u":6,"w":"exhaust","i":"ɪɡˈzɔːst","p":"vt.","cn":"使筋疲力尽；用完，耗尽","ph":0},{"id":"6-073","u":6,"w":"abuse","i":"əˈbjuːs; əˈbjuːz","p":"n./vt.","cn":"滥用；虐待；辱骂","ph":0},{"id":"6-074","u":6,"w":"authentic","i":"ɔːˈθentɪk","p":"adj.","cn":"真正的，真实的；可靠的","ph":0},{"id":"6-075","u":6,"w":"stress","i":"stres","p":"n.","cn":"压力，紧张","ph":0},{"id":"6-076","u":6,"w":"relieve","i":"rɪˈliːv","p":"vt.","cn":"减轻，缓解；解除","ph":0},{"id":"6-077","u":6,"w":"burden","i":"ˈbɜːdn","p":"n.","cn":"负担，重担","ph":0},{"id":"6-078","u":6,"w":"convince","i":"kənˈvɪns","p":"vt.","cn":"使确信，使信服","ph":0},{"id":"6-079","u":6,"w":"convinced","i":"kənˈvɪnst","p":"adj.","cn":"确信的，信服的","ph":0},{"id":"6-080","u":6,"w":"ensure","i":"ɪnˈʃʊə(r)","p":"vt.","cn":"确保，保证","ph":0},{"id":"6-081","u":6,"w":"responsible","i":"rɪˈspɒnsəbl","p":"adj.","cn":"有责任的，应承担责任的","ph":0},{"id":"6-082","u":6,"w":"formal","i":"ˈfɔːml","p":"adj.","cn":"正式的，正规的","ph":0},{"id":"6-083","u":6,"w":"advanced","i":"ədˈvɑːnst","p":"adj.","cn":"高级的，先进的","ph":0},{"id":"6-084","u":6,"w":"singular","i":"ˈsɪŋɡjələ(r)","p":"adj.","cn":"单一的，独特的；单数的","ph":0},{"id":"6-085","u":6,"w":"financial","i":"faɪˈnænʃl","p":"adj.","cn":"财政的，金融的","ph":0},{"id":"6-086","u":6,"w":"furthermore","i":"ˌfɜːðəˈmɔː(r)","p":"adv.","cn":"此外，而且","ph":0},{"id":"6-087","u":6,"w":"readily","i":"ˈredɪli","p":"adv.","cn":"乐意地；容易地","ph":0},{"id":"6-088","u":6,"w":"concede","i":"kənˈsiːd","p":"vt.","cn":"承认（属实）；让步","ph":0},{"id":"6-089","u":6,"w":"mature","i":"məˈtʃʊə(r)","p":"adj./vi.","cn":"成熟的；成熟","ph":0},{"id":"6-090","u":6,"w":"endure","i":"ɪnˈdjʊə(r)","p":"vt.","cn":"忍受，忍耐","ph":0},{"id":"6-091","u":6,"w":"interfere with","i":"ˌɪntəˈfɪə wɪð","p":"短语","cn":"妨碍，干扰","ph":1},{"id":"6-092","u":6,"w":"on the other hand","i":"ɒn ði ˈʌðə hænd","p":"短语","cn":"另一方面","ph":1},{"id":"6-093","u":6,"w":"to begin with","i":"tə bɪˈɡɪn wɪð","p":"短语","cn":"首先，起初","ph":1},{"id":"6-094","u":6,"w":"in other words","i":"ɪn ˈʌðə wɜːdz","p":"短语","cn":"换句话说","ph":1},{"id":"6-095","u":6,"w":"cut back on","i":"kʌt bæk ɒn","p":"短语","cn":"削减，减少","ph":1},{"id":"6-096","u":6,"w":"cut corners","i":"kʌt ˈkɔːnəz","p":"短语","cn":"图省事，偷工减料","ph":1},{"id":"6-097","u":6,"w":"bit by bit","i":"bɪt baɪ bɪt","p":"短语","cn":"一点一点地，逐渐地","ph":1},{"id":"6-098","u":6,"w":"burn the midnight oil","i":"bɜːn ðə ˈmɪdnaɪt ɔɪl","p":"短语","cn":"开夜车，熬夜","ph":1},{"id":"6-099","u":6,"w":"drop out","i":"drɒp aʊt","p":"短语","cn":"退学，辍学；退出","ph":1},{"id":"6-100","u":6,"w":"contribute to","i":"kənˈtrɪbjuːt tu","p":"短语","cn":"促成，导致；有助于","ph":1},{"id":"6-101","u":6,"w":"hold on to","i":"həʊld ɒn tu","p":"短语","cn":"坚持；紧紧抓住","ph":1},{"id":"6-102","u":6,"w":"as for","i":"æz fɔː(r)","p":"短语","cn":"至于，关于","ph":1},{"id":"6-103","u":6,"w":"look back","i":"lʊk bæk","p":"短语","cn":"回顾，回忆","ph":1},{"id":"6-104","u":6,"w":"be envious of","i":"bi ˈenviəs ɒv","p":"短语","cn":"羡慕，嫉妒","ph":1},{"id":"6-105","u":6,"w":"a matter of","i":"ə ˈmætə(r) ɒv","p":"短语","cn":"…的问题；大约","ph":1},{"id":"6-106","u":6,"w":"feel sorry for","i":"fiːl ˈsɒri fɔː(r)","p":"短语","cn":"为…感到难过；同情","ph":1},{"id":"6-107","u":6,"w":"relieve of","i":"rɪˈliːv ɒv","p":"短语","cn":"解除，免除；替…拿","ph":1},{"id":"6-108","u":6,"w":"owing to","i":"ˈəʊɪŋ tu","p":"短语","cn":"由于，因为","ph":1},{"id":"6-109","u":6,"w":"in turn","i":"ɪn tɜːn","p":"短语","cn":"反过来；依次，轮流","ph":1},{"id":"7-001","u":7,"w":"fraud","i":"frɔːd","p":"n.","cn":"欺诈，诈骗；骗子","ph":0},{"id":"7-002","u":7,"w":"corruption","i":"kəˈrʌpʃn","p":"n.","cn":"腐败，贪污","ph":0},{"id":"7-003","u":7,"w":"expel","i":"ɪkˈspel","p":"vt.","cn":"开除，驱逐","ph":0},{"id":"7-004","u":7,"w":"bribe","i":"braɪb","p":"n./vt.","cn":"贿赂；向…行贿","ph":0},{"id":"7-005","u":7,"w":"rip","i":"rɪp","p":"v.","cn":"撕裂，扯破（rip off 敲诈）","ph":0},{"id":"7-006","u":7,"w":"accurate","i":"ˈækjərət","p":"adj.","cn":"准确的，精确的","ph":0},{"id":"7-007","u":7,"w":"morality","i":"məˈræləti","p":"n.","cn":"道德，道德观","ph":0},{"id":"7-008","u":7,"w":"facilitate","i":"fəˈsɪlɪteɪt","p":"vt.","cn":"促进，使便利","ph":0},{"id":"7-009","u":7,"w":"nerve","i":"nɜːv","p":"n.","cn":"神经；勇气","ph":0},{"id":"7-010","u":7,"w":"fake","i":"feɪk","p":"v./adj.","cn":"伪造，假装；假的","ph":0},{"id":"7-011","u":7,"w":"browse","i":"braʊz","p":"v.","cn":"浏览，翻阅","ph":0},{"id":"7-012","u":7,"w":"appropriate","i":"əˈprəʊpriət","p":"adj.","cn":"适当的，合适的","ph":0},{"id":"7-013","u":7,"w":"purchase","i":"ˈpɜːtʃəs","p":"v./n.","cn":"购买；购买的东西","ph":0},{"id":"7-014","u":7,"w":"conscious","i":"ˈkɒnʃəs","p":"adj.","cn":"意识到的；有意识的","ph":0},{"id":"7-015","u":7,"w":"consumer","i":"kənˈsjuːmə(r)","p":"n.","cn":"消费者","ph":0},{"id":"7-016","u":7,"w":"ultimate","i":"ˈʌltɪmət","p":"adj.","cn":"最终的，根本的","ph":0},{"id":"7-017","u":7,"w":"cope","i":"kəʊp","p":"vi.","cn":"应付，处理","ph":0},{"id":"7-018","u":7,"w":"plagiarism","i":"ˈpleɪdʒərɪzəm","p":"n.","cn":"剽窃，抄袭","ph":0},{"id":"7-019","u":7,"w":"software","i":"ˈsɒftweə(r)","p":"n.","cn":"软件","ph":0},{"id":"7-020","u":7,"w":"plagiarize","i":"ˈpleɪdʒəraɪz","p":"v.","cn":"剽窃，抄袭","ph":0},{"id":"7-021","u":7,"w":"launch","i":"lɔːntʃ","p":"vt.","cn":"发起，发动；发射","ph":0},{"id":"7-022","u":7,"w":"attach","i":"əˈtætʃ","p":"vt.","cn":"附上，贴上；使依附","ph":0},{"id":"7-023","u":7,"w":"attached","i":"əˈtætʃt","p":"adj.","cn":"附加的，附上的","ph":0},{"id":"7-024","u":7,"w":"satisfactory","i":"ˌsætɪsˈfæktəri","p":"adj.","cn":"令人满意的","ph":0},{"id":"7-025","u":7,"w":"confront","i":"kənˈfrʌnt","p":"vt.","cn":"面对，正视；质问","ph":0},{"id":"7-026","u":7,"w":"campaign","i":"kæmˈpeɪn","p":"n.","cn":"运动，活动；战役","ph":0},{"id":"7-027","u":7,"w":"reveal","i":"rɪˈviːl","p":"vt.","cn":"揭示，揭露；显示","ph":0},{"id":"7-028","u":7,"w":"applaud","i":"əˈplɔːd","p":"v.","cn":"称赞，赞同；鼓掌","ph":0},{"id":"7-029","u":7,"w":"awareness","i":"əˈweənəs","p":"n.","cn":"意识，认识","ph":0},{"id":"7-030","u":7,"w":"imply","i":"ɪmˈplaɪ","p":"vt.","cn":"暗示，意味着","ph":0},{"id":"7-031","u":7,"w":"absolute","i":"ˈæbsəluːt","p":"adj.","cn":"绝对的，完全的","ph":0},{"id":"7-032","u":7,"w":"induce","i":"ɪnˈdjuːs","p":"vt.","cn":"诱使，引诱；引起","ph":0},{"id":"7-033","u":7,"w":"descend","i":"dɪˈsend","p":"v.","cn":"下降，下来；传下来","ph":0},{"id":"7-034","u":7,"w":"chaos","i":"ˈkeɪɒs","p":"n.","cn":"混乱，无秩序","ph":0},{"id":"7-035","u":7,"w":"affirmative","i":"əˈfɜːmətɪv","p":"adj.","cn":"肯定的，赞成的","ph":0},{"id":"7-036","u":7,"w":"durable","i":"ˈdjʊərəbl","p":"adj.","cn":"持久的，耐久的","ph":0},{"id":"7-037","u":7,"w":"eliminate","i":"ɪˈlɪmɪneɪt","p":"vt.","cn":"消除，排除","ph":0},{"id":"7-038","u":7,"w":"extensive","i":"ɪkˈstensɪv","p":"adj.","cn":"广泛的，大量的","ph":0},{"id":"7-039","u":7,"w":"principle","i":"ˈprɪnsəpl","p":"n.","cn":"原则，原理；准则","ph":0},{"id":"7-040","u":7,"w":"exaggerate","i":"ɪɡˈzædʒəreɪt","p":"v.","cn":"夸大，夸张","ph":0},{"id":"7-041","u":7,"w":"illegal","i":"ɪˈliːɡl","p":"adj.","cn":"非法的，违法的","ph":0},{"id":"7-042","u":7,"w":"locate","i":"ləʊˈkeɪt","p":"vt.","cn":"找到，确定…的位置；位于","ph":0},{"id":"7-043","u":7,"w":"web","i":"web","p":"n.","cn":"网络；蜘蛛网","ph":0},{"id":"7-044","u":7,"w":"frustration","i":"frʌˈstreɪʃn","p":"n.","cn":"沮丧；挫折","ph":0},{"id":"7-045","u":7,"w":"frustrate","i":"frʌˈstreɪt","p":"vt.","cn":"使沮丧，使受挫","ph":0},{"id":"7-046","u":7,"w":"layer","i":"ˈleɪə(r)","p":"n.","cn":"层，阶层","ph":0},{"id":"7-047","u":7,"w":"exemplify","i":"ɪɡˈzemplɪfaɪ","p":"vt.","cn":"是…的典型；举例说明","ph":0},{"id":"7-048","u":7,"w":"element","i":"ˈelɪmənt","p":"n.","cn":"因素，要素；元素","ph":0},{"id":"7-049","u":7,"w":"lump","i":"lʌmp","p":"n.","cn":"块，肿块","ph":0},{"id":"7-050","u":7,"w":"inhabitant","i":"ɪnˈhæbɪtənt","p":"n.","cn":"居民，居住者","ph":0},{"id":"7-051","u":7,"w":"automatic","i":"ˌɔːtəˈmætɪk","p":"adj.","cn":"自动的；无意识的，习惯性的","ph":0},{"id":"7-052","u":7,"w":"bump","i":"bʌmp","p":"v./n.","cn":"碰撞；肿块，隆起","ph":0},{"id":"7-053","u":7,"w":"prompt","i":"prɒmpt","p":"vt./adj.","cn":"促使，引起；迅速的","ph":0},{"id":"7-054","u":7,"w":"reluctant","i":"rɪˈlʌktənt","p":"adj.","cn":"不情愿的，勉强的","ph":0},{"id":"7-055","u":7,"w":"elevator","i":"ˈelɪveɪtə(r)","p":"n.","cn":"电梯，升降机","ph":0},{"id":"7-056","u":7,"w":"switch","i":"swɪtʃ","p":"v./n.","cn":"转换，改变；开关","ph":0},{"id":"7-057","u":7,"w":"beep","i":"biːp","p":"n./v.","cn":"嘟嘟声；发出嘟嘟声","ph":0},{"id":"7-058","u":7,"w":"horn","i":"hɔːn","p":"n.","cn":"喇叭，警报器；角","ph":0},{"id":"7-059","u":7,"w":"herd","i":"hɜːd","p":"n./v.","cn":"兽群，人群；驱赶","ph":0},{"id":"7-060","u":7,"w":"commute","i":"kəˈmjuːt","p":"vi.","cn":"通勤，乘车上下班","ph":0},{"id":"7-061","u":7,"w":"commuter","i":"kəˈmjuːtə(r)","p":"n.","cn":"通勤者","ph":0},{"id":"7-062","u":7,"w":"chase","i":"tʃeɪs","p":"v./n.","cn":"追赶，追逐","ph":0},{"id":"7-063","u":7,"w":"elbow","i":"ˈelbəʊ","p":"n./v.","cn":"肘部；用肘推挤","ph":0},{"id":"7-064","u":7,"w":"intimidate","i":"ɪnˈtɪmɪdeɪt","p":"vt.","cn":"恐吓，威胁","ph":0},{"id":"7-065","u":7,"w":"pregnant","i":"ˈpreɡnənt","p":"adj.","cn":"怀孕的","ph":0},{"id":"7-066","u":7,"w":"subway","i":"ˈsʌbweɪ","p":"n.","cn":"地铁；地下通道","ph":0},{"id":"7-067","u":7,"w":"nuisance","i":"ˈnjuːsns","p":"n.","cn":"讨厌的人（或事）","ph":0},{"id":"7-068","u":7,"w":"trend","i":"trend","p":"n.","cn":"趋势，倾向","ph":0},{"id":"7-069","u":7,"w":"traditional","i":"trəˈdɪʃənl","p":"adj.","cn":"传统的，惯例的","ph":0},{"id":"7-070","u":7,"w":"minor","i":"ˈmaɪnə(r)","p":"adj.","cn":"轻微的，次要的","ph":0},{"id":"7-071","u":7,"w":"encounter","i":"ɪnˈkaʊntə(r)","p":"vt./n.","cn":"遇到，遭遇；遭遇","ph":0},{"id":"7-072","u":7,"w":"ignorant","i":"ˈɪɡnərənt","p":"adj.","cn":"无知的；不知道的","ph":0},{"id":"7-073","u":7,"w":"counsel","i":"ˈkaʊnsl","p":"n./vt.","cn":"忠告；律师；劝告","ph":0},{"id":"7-074","u":7,"w":"counselor","i":"ˈkaʊnsələ(r)","p":"n.","cn":"顾问，辅导员","ph":0},{"id":"7-075","u":7,"w":"disgraceful","i":"dɪsˈɡreɪsfl","p":"adj.","cn":"可耻的，丢脸的","ph":0},{"id":"7-076","u":7,"w":"insult","i":"ɪnˈsʌlt; ˈɪnsʌlt","p":"vt./n.","cn":"侮辱，辱骂；侮辱","ph":0},{"id":"7-077","u":7,"w":"target","i":"ˈtɑːɡɪt","p":"n./vt.","cn":"目标，对象；把…作为目标","ph":0},{"id":"7-078","u":7,"w":"staff","i":"stɑːf","p":"n.","cn":"全体员工，职员","ph":0},{"id":"7-079","u":7,"w":"hostile","i":"ˈhɒstaɪl","p":"adj.","cn":"敌对的，不友好的","ph":0},{"id":"7-080","u":7,"w":"threaten","i":"ˈθretn","p":"v.","cn":"威胁，恐吓","ph":0},{"id":"7-081","u":7,"w":"threatening","i":"ˈθretnɪŋ","p":"adj.","cn":"威胁的，不祥的","ph":0},{"id":"7-082","u":7,"w":"agency","i":"ˈeɪdʒənsi","p":"n.","cn":"机构，代理处","ph":0},{"id":"7-083","u":7,"w":"perceive","i":"pəˈsiːv","p":"vt.","cn":"察觉，感知；认为","ph":0},{"id":"7-084","u":7,"w":"offensive","i":"əˈfensɪv","p":"adj.","cn":"冒犯的，无礼的；攻击性的","ph":0},{"id":"7-085","u":7,"w":"verbal","i":"ˈvɜːbl","p":"adj.","cn":"言语的，口头的","ph":0},{"id":"7-086","u":7,"w":"slap","i":"slæp","p":"vt./n.","cn":"掌掴，拍击；耳光","ph":0},{"id":"7-087","u":7,"w":"curse","i":"kɜːs","p":"v./n.","cn":"咒骂；诅咒，祸因","ph":0},{"id":"7-088","u":7,"w":"punch","i":"pʌntʃ","p":"vt./n.","cn":"用拳猛击；一拳","ph":0},{"id":"7-089","u":7,"w":"utility","i":"juːˈtɪləti","p":"n.","cn":"公用事业；效用","ph":0},{"id":"7-090","u":7,"w":"complaint","i":"kəmˈpleɪnt","p":"n.","cn":"抱怨，投诉","ph":0},{"id":"7-091","u":7,"w":"executive","i":"ɪɡˈzekjətɪv","p":"n./adj.","cn":"主管，行政人员；行政的","ph":0},{"id":"7-092","u":7,"w":"temper","i":"ˈtempə(r)","p":"n.","cn":"脾气，情绪","ph":0},{"id":"7-093","u":7,"w":"norm","i":"nɔːm","p":"n.","cn":"规范，准则；常态","ph":0},{"id":"7-094","u":7,"w":"random","i":"ˈrændəm","p":"adj.","cn":"随机的，任意的","ph":0},{"id":"7-095","u":7,"w":"compassionate","i":"kəmˈpæʃənət","p":"adj.","cn":"有同情心的","ph":0},{"id":"7-096","u":7,"w":"volunteer","i":"ˌvɒlənˈtɪə(r)","p":"n./v.","cn":"志愿者；自愿做","ph":0},{"id":"7-097","u":7,"w":"optimistic","i":"ˌɒptɪˈmɪstɪk","p":"adj.","cn":"乐观的","ph":0},{"id":"7-098","u":7,"w":"prevail","i":"prɪˈveɪl","p":"vi.","cn":"盛行，流行；占优势","ph":0},{"id":"7-099","u":7,"w":"not to mention","i":"nɒt tə ˈmenʃn","p":"短语","cn":"更不用说","ph":1},{"id":"7-100","u":7,"w":"cope with","i":"kəʊp wɪð","p":"短语","cn":"应付，处理","ph":1},{"id":"7-101","u":7,"w":"all but","i":"ɔːl bʌt","p":"短语","cn":"几乎；除…外全部","ph":1},{"id":"7-102","u":7,"w":"out of the way","i":"aʊt ɒv ðə weɪ","p":"短语","cn":"不挡道；偏远","ph":1},{"id":"7-103","u":7,"w":"get lost","i":"ɡet lɒst","p":"短语","cn":"迷路","ph":1},{"id":"7-104","u":7,"w":"live with","i":"lɪv wɪð","p":"短语","cn":"忍受，容忍；与…一起生活","ph":1},{"id":"7-105","u":7,"w":"a variety of","i":"ə vəˈraɪəti ɒv","p":"短语","cn":"各种各样的","ph":1},{"id":"7-106","u":7,"w":"launch a campaign","i":"lɔːntʃ ə kæmˈpeɪn","p":"短语","cn":"发起一场运动","ph":1},{"id":"7-107","u":7,"w":"crop up","i":"krɒp ʌp","p":"短语","cn":"突然出现，冒出","ph":1},{"id":"7-108","u":7,"w":"cut in line","i":"kʌt ɪn laɪn","p":"短语","cn":"插队，加塞","ph":1},{"id":"7-109","u":7,"w":"correspond with","i":"ˌkɒrəˈspɒnd wɪð","p":"短语","cn":"与…通信；与…相符","ph":1},{"id":"7-110","u":7,"w":"cut both ways","i":"kʌt bəʊθ weɪz","p":"短语","cn":"有利有弊，双刃剑","ph":1},{"id":"7-111","u":7,"w":"show up","i":"ʃəʊ ʌp","p":"短语","cn":"出现，到场","ph":1},{"id":"7-112","u":7,"w":"point to","i":"pɔɪnt tu","p":"短语","cn":"指向；表明","ph":1},{"id":"7-113","u":7,"w":"rip off","i":"rɪp ɒf","p":"短语","cn":"敲诈，宰客；偷窃","ph":1},{"id":"7-114","u":7,"w":"be confined to","i":"bi kənˈfaɪnd tu","p":"短语","cn":"局限于，限制于","ph":1},{"id":"7-115","u":7,"w":"in a fashion","i":"ɪn ə ˈfæʃn","p":"短语","cn":"以…方式；勉强","ph":1},{"id":"7-116","u":7,"w":"go beyond","i":"ɡəʊ bɪˈjɒnd","p":"短语","cn":"超越，超出","ph":1},{"id":"7-117","u":7,"w":"play a role in","i":"pleɪ ə rəʊl ɪn","p":"短语","cn":"在…中起作用","ph":1},{"id":"7-118","u":7,"w":"pass on","i":"pɑːs ɒn","p":"短语","cn":"传递，传给","ph":1},{"id":"7-119","u":7,"w":"descend into","i":"dɪˈsend ˈɪntu","p":"短语","cn":"陷入（混乱等）","ph":1},{"id":"8-001","u":8,"w":"gender","i":"ˈdʒendə(r)","p":"n.","cn":"性别","ph":0},{"id":"8-002","u":8,"w":"variable","i":"ˈveəriəbl","p":"adj./n.","cn":"多变的，可变的；变量","ph":0},{"id":"8-003","u":8,"w":"contradiction","i":"ˌkɒntrəˈdɪkʃn","p":"n.","cn":"矛盾，不一致","ph":0},{"id":"8-004","u":8,"w":"intimate","i":"ˈɪntɪmət","p":"adj.","cn":"亲密的，私人的","ph":0},{"id":"8-005","u":8,"w":"magnetic","i":"mæɡˈnetɪk","p":"adj.","cn":"有磁性的；有吸引力的","ph":0},{"id":"8-006","u":8,"w":"sensitive","i":"ˈsensətɪv","p":"adj.","cn":"敏感的，体贴的","ph":0},{"id":"8-007","u":8,"w":"wit","i":"wɪt","p":"n.","cn":"风趣，机智；才智","ph":0},{"id":"8-008","u":8,"w":"deliberate","i":"dɪˈlɪbərət","p":"adj.","cn":"故意的；从容的","ph":0},{"id":"8-009","u":8,"w":"comparison","i":"kəmˈpærɪsn","p":"n.","cn":"比较，对比","ph":0},{"id":"8-010","u":8,"w":"ritual","i":"ˈrɪtʃuəl","p":"n.","cn":"仪式，惯例","ph":0},{"id":"8-011","u":8,"w":"motion","i":"ˈməʊʃn","p":"n.","cn":"动作，手势；运动","ph":0},{"id":"8-012","u":8,"w":"sequence","i":"ˈsiːkwəns","p":"n.","cn":"顺序，序列；一连串","ph":0},{"id":"8-013","u":8,"w":"deficiency","i":"dɪˈfɪʃnsi","p":"n.","cn":"缺乏，不足；缺陷","ph":0},{"id":"8-014","u":8,"w":"narrative","i":"ˈnærətɪv","p":"n.","cn":"叙述，故事","ph":0},{"id":"8-015","u":8,"w":"retreat","i":"rɪˈtriːt","p":"vi./n.","cn":"退却，退缩；隐居处","ph":0},{"id":"8-016","u":8,"w":"steer","i":"stɪə(r)","p":"v.","cn":"引导；驾驶，掌舵","ph":0},{"id":"8-017","u":8,"w":"steering","i":"ˈstɪərɪŋ","p":"n.","cn":"操舵，转向","ph":0},{"id":"8-018","u":8,"w":"intact","i":"ɪnˈtækt","p":"adj.","cn":"完好无损的","ph":0},{"id":"8-019","u":8,"w":"mission","i":"ˈmɪʃn","p":"n.","cn":"使命，任务","ph":0},{"id":"8-020","u":8,"w":"ally","i":"ˈælaɪ","p":"n./v.","cn":"盟友，同盟者；结盟","ph":0},{"id":"8-021","u":8,"w":"evident","i":"ˈevɪdənt","p":"adj.","cn":"明显的，显而易见的","ph":0},{"id":"8-022","u":8,"w":"inevitable","i":"ɪnˈevɪtəbl","p":"adj.","cn":"不可避免的","ph":0},{"id":"8-023","u":8,"w":"inevitably","i":"ɪnˈevɪtəbli","p":"adv.","cn":"不可避免地","ph":0},{"id":"8-024","u":8,"w":"microphone","i":"ˈmaɪkrəfəʊn","p":"n.","cn":"麦克风，话筒","ph":0},{"id":"8-025","u":8,"w":"spill","i":"spɪl","p":"v.","cn":"洒出，溢出","ph":0},{"id":"8-026","u":8,"w":"elaborate","i":"ɪˈlæbərət","p":"adj./v.","cn":"精细的，详尽的；详细阐述","ph":0},{"id":"8-027","u":8,"w":"drama","i":"ˈdrɑːmə","p":"n.","cn":"戏剧；戏剧性事件","ph":0},{"id":"8-028","u":8,"w":"farewell","i":"ˌfeəˈwel","p":"n.","cn":"告别，辞行","ph":0},{"id":"8-029","u":8,"w":"abrupt","i":"əˈbrʌpt","p":"adj.","cn":"突然的；唐突的","ph":0},{"id":"8-030","u":8,"w":"panic","i":"ˈpænɪk","p":"n./v.","cn":"恐慌，惊慌；惊慌失措","ph":0},{"id":"8-031","u":8,"w":"splash","i":"splæʃ","p":"v./n.","cn":"溅，泼；溅水声","ph":0},{"id":"8-032","u":8,"w":"scare","i":"skeə(r)","p":"vt.","cn":"使害怕，惊吓","ph":0},{"id":"8-033","u":8,"w":"scared","i":"skeəd","p":"adj.","cn":"害怕的，受惊的","ph":0},{"id":"8-034","u":8,"w":"spontaneous","i":"spɒnˈteɪniəs","p":"adj.","cn":"自发的，自然的","ph":0},{"id":"8-035","u":8,"w":"transparent","i":"trænsˈpærənt","p":"adj.","cn":"透明的；显而易见的","ph":0},{"id":"8-036","u":8,"w":"utter","i":"ˈʌtə(r)","p":"vt./adj.","cn":"说出，发出（声音）；完全的","ph":0},{"id":"8-037","u":8,"w":"relief","i":"rɪˈliːf","p":"n.","cn":"宽慰，解脱；减轻","ph":0},{"id":"8-038","u":8,"w":"process","i":"ˈprəʊses","p":"n./vt.","cn":"过程；处理，加工","ph":0},{"id":"8-039","u":8,"w":"nurture","i":"ˈnɜːtʃə(r)","p":"vt./n.","cn":"养育，培养；养育","ph":0},{"id":"8-040","u":8,"w":"genetic","i":"dʒəˈnetɪk","p":"adj.","cn":"遗传的，基因的","ph":0},{"id":"8-041","u":8,"w":"tendency","i":"ˈtendənsi","p":"n.","cn":"倾向，趋势","ph":0},{"id":"8-042","u":8,"w":"masculine","i":"ˈmæskjəlɪn","p":"adj.","cn":"男性的，男子气的","ph":0},{"id":"8-043","u":8,"w":"feminine","i":"ˈfemənɪn","p":"adj.","cn":"女性的，女子气的","ph":0},{"id":"8-044","u":8,"w":"tend","i":"tend","p":"vi./vt.","cn":"倾向于，往往会；照料","ph":0},{"id":"8-045","u":8,"w":"restrain","i":"rɪˈstreɪn","p":"vt.","cn":"抑制，克制；阻止","ph":0},{"id":"8-046","u":8,"w":"restrained","i":"rɪˈstreɪnd","p":"adj.","cn":"克制的，自制的","ph":0},{"id":"8-047","u":8,"w":"privilege","i":"ˈprɪvəlɪdʒ","p":"n.","cn":"特权，荣幸","ph":0},{"id":"8-048","u":8,"w":"co-worker","i":"ˈkəʊ wɜːkə(r)","p":"n.","cn":"同事","ph":0},{"id":"8-049","u":8,"w":"framework","i":"ˈfreɪmwɜːk","p":"n.","cn":"框架；准则","ph":0},{"id":"8-050","u":8,"w":"diverse","i":"daɪˈvɜːs","p":"adj.","cn":"多种多样的，不同的","ph":0},{"id":"8-051","u":8,"w":"subtle","i":"ˈsʌtl","p":"adj.","cn":"微妙的，细微的；精巧的","ph":0},{"id":"8-052","u":8,"w":"constitute","i":"ˈkɒnstɪtjuːt","p":"vt.","cn":"构成，组成","ph":0},{"id":"8-053","u":8,"w":"forth","i":"fɔːθ","p":"adv.","cn":"向前，向外","ph":0},{"id":"8-054","u":8,"w":"worship","i":"ˈwɜːʃɪp","p":"n./v.","cn":"崇拜，敬奉；做礼拜","ph":0},{"id":"8-055","u":8,"w":"committee","i":"kəˈmɪti","p":"n.","cn":"委员会","ph":0},{"id":"8-056","u":8,"w":"client","i":"ˈklaɪənt","p":"n.","cn":"客户，委托人","ph":0},{"id":"8-057","u":8,"w":"superficial","i":"ˌsuːpəˈfɪʃl","p":"adj.","cn":"表面的，浅薄的","ph":0},{"id":"8-058","u":8,"w":"casual","i":"ˈkæʒuəl","p":"adj.","cn":"随意的，非正式的；漫不经心的","ph":0},{"id":"8-059","u":8,"w":"scarcely","i":"ˈskeəsli","p":"adv.","cn":"几乎不，简直不","ph":0},{"id":"8-060","u":8,"w":"visible","i":"ˈvɪzəbl","p":"adj.","cn":"看得见的，明显的","ph":0},{"id":"8-061","u":8,"w":"arbitrary","i":"ˈɑːbɪtrəri","p":"adj.","cn":"任意的，武断的","ph":0},{"id":"8-062","u":8,"w":"mood","i":"muːd","p":"n.","cn":"心情，情绪","ph":0},{"id":"8-063","u":8,"w":"ceremony","i":"ˈserəməni","p":"n.","cn":"仪式，典礼","ph":0},{"id":"8-064","u":8,"w":"complicated","i":"ˈkɒmplɪkeɪtɪd","p":"adj.","cn":"复杂的，麻烦的","ph":0},{"id":"8-065","u":8,"w":"keen","i":"kiːn","p":"adj.","cn":"热衷的，渴望的；敏锐的","ph":0},{"id":"8-066","u":8,"w":"compatibility","i":"kəmˌpætəˈbɪləti","p":"n.","cn":"和睦相处，相容性","ph":0},{"id":"8-067","u":8,"w":"corresponding","i":"ˌkɒrəˈspɒndɪŋ","p":"adj.","cn":"相应的，对应的","ph":0},{"id":"8-068","u":8,"w":"philosophy","i":"fəˈlɒsəfi","p":"n.","cn":"哲学；人生哲学","ph":0},{"id":"8-069","u":8,"w":"boundary","i":"ˈbaʊndri","p":"n.","cn":"界限，边界","ph":0},{"id":"8-070","u":8,"w":"poetry","i":"ˈpəʊətri","p":"n.","cn":"诗歌","ph":0},{"id":"8-071","u":8,"w":"affection","i":"əˈfekʃn","p":"n.","cn":"喜爱，感情","ph":0},{"id":"8-072","u":8,"w":"alliance","i":"əˈlaɪəns","p":"n.","cn":"联盟，同盟","ph":0},{"id":"8-073","u":8,"w":"ideal","i":"aɪˈdiːəl","p":"n./adj.","cn":"理想；理想的","ph":0},{"id":"8-074","u":8,"w":"inner","i":"ˈɪnə(r)","p":"adj.","cn":"内心的，内部的","ph":0},{"id":"8-075","u":8,"w":"loyalty","i":"ˈlɔɪəlti","p":"n.","cn":"忠诚，忠心","ph":0},{"id":"8-076","u":8,"w":"integrate","i":"ˈɪntɪɡreɪt","p":"v.","cn":"使融合，整合","ph":0},{"id":"8-077","u":8,"w":"integrated","i":"ˈɪntɪɡreɪtɪd","p":"adj.","cn":"综合的，整合的","ph":0},{"id":"8-078","u":8,"w":"significance","i":"sɪɡˈnɪfɪkəns","p":"n.","cn":"意义，重要性","ph":0},{"id":"8-079","u":8,"w":"vital","i":"ˈvaɪtl","p":"adj.","cn":"至关重要的","ph":0},{"id":"8-080","u":8,"w":"conversely","i":"ˈkɒnvɜːsli","p":"adv.","cn":"相反地","ph":0},{"id":"8-081","u":8,"w":"guarantee","i":"ˌɡærənˈtiː","p":"vt./n.","cn":"保证，担保；保证书","ph":0},{"id":"8-082","u":8,"w":"gratitude","i":"ˈɡrætɪtjuːd","p":"n.","cn":"感激，感谢","ph":0},{"id":"8-083","u":8,"w":"extend","i":"ɪkˈstend","p":"v.","cn":"延伸，扩展；给予","ph":0},{"id":"8-084","u":8,"w":"profound","i":"prəˈfaʊnd","p":"adj.","cn":"深刻的，深远的","ph":0},{"id":"8-085","u":8,"w":"profoundly","i":"prəˈfaʊndli","p":"adv.","cn":"深刻地，深深地","ph":0},{"id":"8-086","u":8,"w":"miracle","i":"ˈmɪrəkl","p":"n.","cn":"奇迹","ph":0},{"id":"8-087","u":8,"w":"variation","i":"ˌveəriˈeɪʃn","p":"n.","cn":"变化，差异；变体","ph":0},{"id":"8-088","u":8,"w":"compatible","i":"kəmˈpætəbl","p":"adj.","cn":"相容的，和睦相处的","ph":0},{"id":"8-089","u":8,"w":"enhance","i":"ɪnˈhɑːns","p":"vt.","cn":"提高，增强","ph":0},{"id":"8-090","u":8,"w":"in comparison","i":"ɪn kəmˈpærɪsn","p":"短语","cn":"与…相比","ph":1},{"id":"8-091","u":8,"w":"at the time","i":"æt ðə taɪm","p":"短语","cn":"当时，在那时","ph":1},{"id":"8-092","u":8,"w":"a lack of","i":"ə læk ɒv","p":"短语","cn":"缺乏，缺少","ph":1},{"id":"8-093","u":8,"w":"feel at home","i":"fiːl æt həʊm","p":"短语","cn":"感觉自在，无拘束","ph":1},{"id":"8-094","u":8,"w":"in terms of","i":"ɪn tɜːmz ɒv","p":"短语","cn":"就…而言，从…方面来说","ph":1},{"id":"8-095","u":8,"w":"not so much as","i":"nɒt səʊ mʌtʃ æz","p":"短语","cn":"甚至不；与其说…不如说","ph":1},{"id":"8-096","u":8,"w":"be born with","i":"bi bɔːn wɪð","p":"短语","cn":"天生具有","ph":1},{"id":"8-097","u":8,"w":"make up for","i":"meɪk ʌp fɔː(r)","p":"短语","cn":"弥补，补偿","ph":1},{"id":"8-098","u":8,"w":"pull away","i":"pʊl əˈweɪ","p":"短语","cn":"开走，驶离","ph":1},{"id":"8-099","u":8,"w":"look sb. in the eye","i":"lʊk ˈsʌmbədi ɪn ði aɪ","p":"短语","cn":"直视某人","ph":1},{"id":"8-100","u":8,"w":"come into being","i":"kʌm ˈɪntuː ˈbiːɪŋ","p":"短语","cn":"形成，产生","ph":1},{"id":"8-101","u":8,"w":"back and forth","i":"bæk ænd fɔːθ","p":"短语","cn":"来回地，反复地","ph":1},{"id":"8-102","u":8,"w":"apply to","i":"əˈplaɪ tu","p":"短语","cn":"适用于","ph":1},{"id":"8-103","u":8,"w":"a range of","i":"ə reɪndʒ ɒv","p":"短语","cn":"一系列的，各种的","ph":1}];
+
+/* LOGIC-START */
+function shuffleArr(arr, rng){
+  rng = rng || Math.random;
+  for (let i = arr.length - 1; i > 0; i--){
+    const j = Math.floor(rng() * (i + 1));
+    const t = arr[i]; arr[i] = arr[j]; arr[j] = t;
+  }
+  return arr;
+}
+function normText(s){ return String(s == null ? '' : s).trim().replace(/\s+/g, ' '); }
+function normWord(s){ return normText(s).toLowerCase().replace(/[^a-z]/g, ''); }
+function lcsLen(a, b){
+  const n = a.length, m = b.length;
+  if (!n || !m) return 0;
+  let prev = new Array(m + 1).fill(0), best = 0;
+  for (let i = 1; i <= n; i++){
+    const cur = new Array(m + 1).fill(0);
+    for (let j = 1; j <= m; j++){
+      if (a[i - 1] === b[j - 1]){
+        cur[j] = prev[j - 1] + 1;
+        if (cur[j] > best) best = cur[j];
+      }
+    }
+    prev = cur;
+  }
+  return best;
+}
+/* 两个汉语释义是否太像（不能同时作为选项） */
+function tooSimilarCN(a, b){
+  if (!a || !b) return true;
+  if (normText(a) === normText(b)) return true;
+  const A = String(a).replace(/[^\u4e00-\u9fa5]/g, '');
+  const B = String(b).replace(/[^\u4e00-\u9fa5]/g, '');
+  if (!A || !B) return false;
+  if (A.indexOf(B) >= 0 || B.indexOf(A) >= 0) return true;
+  return lcsLen(A, B) >= 4;
+}
+function pickDistractors(target, pool, n, rng, relaxed){
+  const seen = {};
+  seen[target.cn] = 1;
+  const tiers = [[], [], []];
+  for (let k = 0; k < pool.length; k++){
+    const w = pool[k];
+    if (w.id === target.id) continue;
+    if (seen[w.cn]) continue;
+    if (!relaxed && tooSimilarCN(w.cn, target.cn)){ tiers[2].push(w); continue; }
+    tiers[w.p === target.p ? 0 : 1].push(w);
+  }
+  const out = [];
+  for (let t = 0; t < tiers.length; t++){
+    shuffleArr(tiers[t], rng);
+    for (let k = 0; k < tiers[t].length; k++){
+      if (out.length >= n) break;
+      const w = tiers[t][k];
+      if (seen[w.cn]) continue;
+      seen[w.cn] = 1;
+      out.push(w);
+    }
+    if (out.length >= n) break;
+  }
+  return out;
+}
+/* 生成一道英译汉题目：4 个汉语选项 + “以上四个都不对” */
+function buildQuestion(target, pool, rng, noneProb){
+  const NONE = '以上四个都不对';
+  rng = rng || Math.random;
+  if (rng() < noneProb){
+    const d4 = pickDistractors(target, pool, 4, rng);
+    if (d4.length === 4){
+      const opts4 = d4.map(function(w){ return w.cn; });
+      shuffleArr(opts4, rng);
+      opts4.push(NONE);
+      return { type: 'none', options: opts4, correctIndex: 4, answer: target.cn };
+    }
+  }
+  let d = pickDistractors(target, pool, 3, rng);
+  if (d.length < 3) d = pickDistractors(target, pool, 3, rng, true);
+  const opts = d.map(function(w){ return w.cn; });
+  opts.push(target.cn);
+  shuffleArr(opts, rng);
+  const correctIndex = opts.indexOf(target.cn);
+  opts.push(NONE);
+  return { type: 'normal', options: opts, correctIndex: correctIndex, answer: target.cn };
+}
+/* 去掉释义里泄露答案的英文括注，如“恶意（in spite of 尽管）” */
+function cleanPrompt(cn){
+  return String(cn)
+    .replace(/（[^）]*[A-Za-z][^）]*）/g, '')
+    .replace(/\([^)]*[A-Za-z][^)]*\)/g, '')
+    .replace(/\s+/g, ' ')
+    .replace(/[；;、,，]\s*$/, '')
+    .trim();
+}
+function answerMatches(word, input){
+  const a = normWord(word), b = normWord(input);
+  return a.length > 0 && a === b;
+}
+/* LOGIC-END */
+
+/* ============ 应用 ============ */
+(function(){
+  'use strict';
+  const $ = function(s, r){ return (r || document).querySelector(s); };
+  const $$ = function(s, r){ return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  const NONE = '以上四个都不对';
+  const LS_KEY = 'danciji.v1';
+
+  const S = {
+    mode: 'en',
+    unit: 'all',
+    queue: [],
+    i: 0,
+    q: null,
+    phase: 'idle',
+    stats: { answered: 0, correct: 0, streak: 0, best: 0 },
+    wrongSet: {},
+    sessionWrong: [],
+    runToken: 0,
+    answerShown: false
+  };
+
+  var voice = null;
+  function loadVoice(){
+    try {
+      const vs = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
+      voice = vs.filter(function(v){ return /en[-_]US/i.test(v.lang); })[0]
+           || vs.filter(function(v){ return /^en/i.test(v.lang); })[0] || null;
+    } catch (e) {}
+  }
+  if ('speechSynthesis' in window){
+    loadVoice();
+    if (window.speechSynthesis.addEventListener) window.speechSynthesis.addEventListener('voiceschanged', loadVoice);
+  }
+  function speak(text){
+    if (!('speechSynthesis' in window)) return;
+    try {
+      const clean = String(text).replace(/[^A-Za-z' -]/g, '');
+      if (!clean) return;
+      const u = new SpeechSynthesisUtterance(clean);
+      u.lang = 'en-US'; u.rate = 0.9; u.pitch = 1;
+      if (voice) u.voice = voice;
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+  function buzz(ms){ if (navigator.vibrate) { try { navigator.vibrate(ms || 12); } catch (e) {} } }
+  function esc(s){
+    return String(s).replace(/[&<>"]/g, function(c){
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+    });
+  }
+  function toast(msg){
+    const t = $('#toast');
+    t.textContent = msg;
+    t.classList.add('on');
+    clearTimeout(t._h);
+    t._h = setTimeout(function(){ t.classList.remove('on'); }, 1700);
+  }
+
+  /* ---------- 数据与设置 ---------- */
+  function poolFor(unit, mode){
+    return WORDS.filter(function(w){
+      return (unit === 'all' || w.u === +unit) && (mode === 'en' || !w.ph);
+    });
+  }
+  function distractorPool(){ return WORDS.filter(function(w){ return S.mode === 'en' || !w.ph; }); }
+  function countWrong(){ return Object.keys(S.wrongSet).length; }
+
+  function save(){
+    try {
+      localStorage.setItem(LS_KEY, JSON.stringify({ mode: S.mode, unit: S.unit, wrong: Object.keys(S.wrongSet) }));
+    } catch (e) {}
+  }
+  function load(){
+    try {
+      const o = JSON.parse(localStorage.getItem(LS_KEY) || '{}');
+      if (o.mode === 'en' || o.mode === 'cn') S.mode = o.mode;
+      if (o.unit === 'all' || o.unit === '6' || o.unit === '7' || o.unit === '8') S.unit = o.unit;
+      if (Array.isArray(o.wrong)) o.wrong.forEach(function(k){ S.wrongSet[k] = 1; });
+    } catch (e) {}
+  }
+
+  /* ---------- 会话 ---------- */
+  function startSession(list){
+    const base = (list && list.length) ? list.slice() : poolFor(S.unit, S.mode);
+    if (!base.length){ toast('这一组没有单词'); return; }
+    S.queue = shuffleArr(base);
+    S.i = 0;
+    S.stats = { answered: 0, correct: 0, streak: 0, best: 0 };
+    S.sessionWrong = [];
+    S.phase = 'asking';
+    S.q = null;
+    S.runToken++;
+    syncChrome();
+    renderQuestion();
+  }
+
+  function renderQuestion(){
+    if (S.i >= S.queue.length) return showDone();
+    const t = S.queue[S.i];
+    S.q = buildQuestion(t, distractorPool(), Math.random, 0.22);
+    S.phase = 'asking';
+    S.answerShown = false;
+    S.qAnswered = false;
+    const card = $('#card');
+    card.classList.remove('enter');
+    void card.offsetWidth;
+    card.classList.add('enter');
+    if (S.mode === 'en') renderEN(t); else renderCN(t);
+    updateProgress();
+    updateStats();
+  }
+
+  function advance(){
+    if (S.phase === 'correct' || S.phase === 'wrong'){
+      S.runToken++;
+      S.i++;
+      if (S.i >= S.queue.length) return showDone();
+      renderQuestion();
+    }
+  }
+  function advanceSoon(ms){
+    const token = ++S.runToken;
+    setTimeout(function(){
+      if (token !== S.runToken) return;
+      S.i++;
+      if (S.i >= S.queue.length) return showDone();
+      renderQuestion();
+    }, ms);
+  }
+
+  /* ---------- 英译汉 ---------- */
+  function renderEN(t){
+    const q = S.q;
+    const opts = q.options.map(function(text, i){
+      return '<button class="opt' + (i === 4 ? ' none' : '') + '" type="button" data-i="' + i + '">' + esc(text) + '</button>';
+    }).join('');
+    $('#card').innerHTML =
+      '<div class="qhead"><span class="tag">Unit ' + t.u + '</span><span class="hint">选出正确的汉语意思</span></div>' +
+      '<div class="wordline"><h2 class="word">' + esc(t.w) + '</h2>' +
+        '<button class="spk" type="button" id="spk" aria-label="朗读单词">🔊</button></div>' +
+      '<div class="ipa">/' + esc(t.i) + '/</div>' +
+      '<div class="opts" id="opts">' + opts + '</div>' +
+      '<div class="fb" id="fb" role="status" aria-live="polite"></div>' +
+      '<button class="primary" id="nextBtn" type="button" hidden>继续 →</button>';
+    $$('#opts .opt').forEach(function(b){
+      b.addEventListener('click', function(){ answerEN(+b.dataset.i); });
+    });
+    $('#nextBtn').addEventListener('click', advance);
+    const spk = $('#spk');
+    if (spk) spk.addEventListener('click', function(){ speak(t.w); });
+  }
+
+  function answerEN(idx){
+    if (S.phase !== 'asking') return;
+    const q = S.q, t = S.queue[S.i];
+    const right = idx === q.correctIndex;
+    const btns = $$('#opts .opt');
+    btns.forEach(function(b, i){
+      b.disabled = true;
+      if (i === q.correctIndex) b.classList.add('ok');
+      else if (i === idx) b.classList.add('bad');
+      else b.classList.add('dim');
+    });
+    S.stats.answered++;
+    S.qAnswered = true;
+    if (right){
+      S.phase = 'correct';
+      S.stats.correct++;
+      S.stats.streak++;
+      if (S.stats.streak > S.stats.best) S.stats.best = S.stats.streak;
+      if (q.type === 'none'){
+        setFB('ok', '✓ 正确 · 该词意为：' + t.cn);
+        updateStats();
+        advanceSoon(1800);
+      } else {
+        setFB('ok', '✓ 正确');
+        updateStats();
+        advanceSoon(560);
+      }
+    } else {
+      S.phase = 'wrong';
+      S.stats.streak = 0;
+      markWrong(t);
+      setFB('bad', q.type === 'none'
+        ? '✗ 四个选项都不对 · “' + t.w + '”意为：' + t.cn
+        : '✗ 正确答案：' + t.cn);
+      const nb = $('#nextBtn');
+      if (nb){
+        nb.hidden = false;
+        setTimeout(function(){ try { nb.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {} }, 30);
+      }
+      buzz(14);
+      updateStats();
+    }
+  }
+
+  /* ---------- 汉译英 ---------- */
+  function renderCN(t){
+    const prompt = cleanPrompt(t.cn) || t.cn;
+    const letters = t.w.replace(/[^A-Za-z]/g, '').length;
+    $('#card').innerHTML =
+      '<div class="qhead"><span class="tag">Unit ' + t.u + '</span><span class="hint">根据释义拼写单词</span></div>' +
+      '<div class="cn">' + esc(prompt) + '</div>' +
+      '<div class="posline"><span class="pos">' + esc(t.p) + '</span><span class="len">' + letters + ' 个字母</span></div>' +
+      '<form class="typeform" id="typeform" autocomplete="off" novalidate>' +
+        '<div class="inputwrap">' +
+          '<input class="input" id="answerInput" type="text" inputmode="latin" autocapitalize="off" autocorrect="off" ' +
+            'autocomplete="off" spellcheck="false" enterkeyhint="done" placeholder="输入英文单词或短语">' +
+          '<button class="clear" id="clearBtn" type="button" aria-label="清空">×</button>' +
+        '</div>' +
+        '<button class="primary" id="checkBtn" type="submit" disabled>检查</button>' +
+      '</form>' +
+      '<div class="answer" id="answerBox" hidden></div>' +
+      '<div class="fb" id="fb" role="status" aria-live="polite"></div>';
+
+    const form = $('#typeform'), input = $('#answerInput'), check = $('#checkBtn'), clear = $('#clearBtn');
+    form.addEventListener('submit', function(e){ e.preventDefault(); submitCN(); });
+    clear.addEventListener('click', function(){
+      input.value = '';
+      check.disabled = true;
+      input.classList.remove('bad', 'ok');
+      input.focus();
+    });
+    input.addEventListener('input', function(){
+      if (S.phase === 'wrong' && S.answerShown){
+        hideAnswer();
+        setFB('', '凭记忆重新输入，拼对后自动进入下一题');
+      }
+      if (S.phase === 'asking' || S.phase === 'wrong'){
+        check.disabled = !input.value.trim();
+        if (answerMatches(t.w, input.value)) solveCN(t);
+      }
+    });
+    setTimeout(function(){ input.focus(); }, 60);
+  }
+
+  function submitCN(){
+    const t = S.queue[S.i], input = $('#answerInput');
+    if (!input) return;
+    const v = input.value.trim();
+    if (!v) return;
+    if (answerMatches(t.w, v)) return solveCN(t);
+    if (S.phase === 'asking'){
+      wrongCN(t);
+    } else if (S.phase === 'wrong'){
+      showAnswer(t);
+      setFB('bad', '还不对 · 正确拼写又放出来了，再输入一遍');
+      input.value = '';
+      input.focus();
+      buzz(14);
+    }
+  }
+
+  function showAnswer(t){
+    const box = $('#answerBox');
+    if (!box) return;
+    box.innerHTML =
+      '<span class="alabel">正确拼写</span>' +
+      '<span class="aword">' + esc(t.w) + '</span>' +
+      '<span class="aipa">/' + esc(t.i) + '/</span>' +
+      '<button class="spk sm" type="button" id="spkAns" aria-label="朗读">🔊</button>';
+    box.hidden = false;
+    S.answerShown = true;
+    const spk = $('#spkAns');
+    if (spk) spk.addEventListener('click', function(){ speak(t.w); });
+  }
+  function hideAnswer(){
+    const box = $('#answerBox');
+    if (box) box.hidden = true;
+    S.answerShown = false;
+  }
+
+  function wrongCN(t){
+    S.phase = 'wrong';
+    if (!S.qAnswered){ S.stats.answered++; S.qAnswered = true; }
+    S.stats.streak = 0;
+    markWrong(t);
+    const input = $('#answerInput'), wrap = $('.inputwrap'), check = $('#checkBtn');
+    input.classList.remove('ok', 'bad');
+    if (wrap){ wrap.classList.remove('shake'); void wrap.offsetWidth; wrap.classList.add('shake'); }
+    if (check) check.disabled = true;
+    showAnswer(t);
+    setFB('bad', '拼写不对 · 请照着下面的正确拼写重新输入一遍');
+    setTimeout(function(){
+      const box = $('#answerBox');
+      if (box) { try { box.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {} }
+    }, 60);
+    input.value = '';
+    setTimeout(function(){ input.focus(); }, 40);
+    buzz(16);
+    updateStats();
+  }
+
+  function solveCN(t){
+    if (S.phase === 'correct') return;
+    const input = $('#answerInput'), check = $('#checkBtn');
+    const first = !S.qAnswered;
+    S.phase = 'correct';
+    if (first){
+      S.stats.answered++;
+      S.stats.correct++;
+      S.stats.streak++;
+      if (S.stats.streak > S.stats.best) S.stats.best = S.stats.streak;
+      S.qAnswered = true;
+    }
+    hideAnswer();
+    if (input){ input.classList.remove('bad'); input.classList.add('ok'); input.disabled = true; }
+    if (check) check.disabled = true;
+    setFB('ok', '✓ 正确 · /' + t.i + '/');
+    speak(t.w);
+    updateStats();
+    advanceSoon(850);
+  }
+
+  /* ---------- 通用 ---------- */
+  function markWrong(t){
+    if (!S.wrongSet[t.id]) S.wrongSet[t.id] = 1;
+    if (S.sessionWrong.indexOf(t.id) < 0) S.sessionWrong.push(t.id);
+    save();
+  }
+  function setFB(kind, text){
+    const el = $('#fb');
+    if (!el) return;
+    el.className = 'fb' + (kind ? ' ' + kind : '');
+    el.textContent = text || '';
+  }
+  function updateProgress(){
+    const total = S.queue.length || 1;
+    const done = Math.min(S.stats.answered, total);
+    $('#bar').style.width = (done / total * 100) + '%';
+    $('#counter').textContent = '第 ' + Math.min(S.i + 1, total) + ' / ' + total + ' 题';
+    $('#remain').textContent = '剩 ' + Math.max(total - done, 0) + ' 题';
+  }
+  function updateStats(){
+    const st = S.stats;
+    $('#streakV').textContent = st.streak;
+    $('#accV').textContent = st.answered ? Math.round(st.correct / st.answered * 100) + '%' : '—';
+    const n = countWrong();
+    $('#wrongV').textContent = n;
+    updateProgress();
+  }
+
+  /* ---------- 结束页 ---------- */
+  function showDone(){
+    S.phase = 'done';
+    const st = S.stats, total = S.queue.length;
+    const acc = st.answered ? Math.round(st.correct / st.answered * 100) : 100;
+    const wrongWords = S.sessionWrong.map(function(id){
+      return WORDS.filter(function(w){ return w.id === id; })[0];
+    }).filter(Boolean);
+    const list = wrongWords.length
+      ? '<div class="wrongbox"><div class="wrongbox-t">本组错词 · ' + wrongWords.length + '</div><div class="wronglist">' +
+        wrongWords.map(function(w){
+          return '<div class="wrow"><b>' + esc(w.w) + '</b><span>' + esc(w.cn) + '</span></div>';
+        }).join('') + '</div></div>'
+      : '';
+    $('#card').innerHTML =
+      '<div class="done">' +
+        '<div class="done-emoji">' + (acc >= 90 ? '🎉' : acc >= 70 ? '👍' : '💪') + '</div>' +
+        '<h2>这一组刷完了</h2>' +
+        '<p class="done-sub">共 ' + total + ' 题 · 正确 ' + st.correct + ' · 正确率 ' + acc + '% · 最长连对 ' + st.best + '</p>' +
+        list +
+        '<div class="done-actions">' +
+          '<button class="primary" id="againBtn" type="button">再来一组</button>' +
+          (wrongWords.length ? '<button class="ghostbtn" id="retryWrong" type="button">只练这组错词（' + wrongWords.length + '）</button>' : '') +
+        '</div>' +
+      '</div>';
+    $('#againBtn').addEventListener('click', function(){ startSession(); });
+    const rw = $('#retryWrong');
+    if (rw) rw.addEventListener('click', function(){ startSession(wrongWords); });
+    updateProgress();
+    updateStats();
+  }
+
+  /* ---------- 顶部控件 ---------- */
+  function syncChrome(){
+    $$('#chips .chip').forEach(function(b){
+      b.classList.toggle('is-on', b.dataset.unit === String(S.unit));
+      const u = b.dataset.unit;
+      const n = poolFor(u, S.mode).length;
+      const em = b.querySelector('em');
+      if (em) em.textContent = n;
+    });
+    $$('.tab').forEach(function(b){
+      const on = b.dataset.mode === S.mode;
+      b.classList.toggle('is-on', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+  }
+
+  function switchUnit(u){
+    if (u === String(S.unit)) return;
+    if (S.stats.answered > 0 && !confirm('切换后会重新开始本组，确定吗？')) return;
+    S.unit = u;
+    startSession();
+  }
+  function switchMode(m){
+    if (m === S.mode) return;
+    if (S.stats.answered > 0 && !confirm('切换模式会重新开始本组，确定吗？')) return;
+    S.mode = m;
+    save();
+    startSession();
+  }
+
+  $('#chips').addEventListener('click', function(e){
+    const b = e.target.closest('.chip');
+    if (b) switchUnit(b.dataset.unit);
+  });
+  $$('.tab').forEach(function(b){
+    b.addEventListener('click', function(){ switchMode(b.dataset.mode); });
+  });
+  $('#resetBtn').addEventListener('click', function(){
+    if (S.stats.answered > 0 && !confirm('重新开始本组？')) return;
+    startSession();
+  });
+  $('#wrongBtn').addEventListener('click', function(){
+    const ids = Object.keys(S.wrongSet);
+    if (!ids.length){ toast('还没有错词，继续加油'); return; }
+    const list = WORDS.filter(function(w){
+      return S.wrongSet[w.id] && (S.mode === 'en' || !w.ph);
+    });
+    if (!list.length){ toast('错词本里没有当前模式的词'); return; }
+    startSession(list);
+    toast('开始复习错词 ' + list.length + ' 个');
+  });
+
+  document.addEventListener('keydown', function(e){
+    if (S.mode !== 'en' || S.phase !== 'asking') return;
+    if (e.key >= '1' && e.key <= '5'){
+      const b = $$('#opts .opt')[+e.key - 1];
+      if (b) b.click();
+    }
+  });
+
+  /* ---------- 启动 ---------- */
+  load();
+  syncChrome();
+  startSession();
+})();
+</script>
+</body>
+</html>

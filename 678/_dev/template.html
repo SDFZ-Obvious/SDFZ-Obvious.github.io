@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f5f2ea" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0e1216" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="单词机">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>单词机 · 新视野大学英语 1（U6–U8）</title>
+<style>
+:root{
+  --ui:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+  --serif:"Iowan Old Style","Palatino Linotype","Book Antiqua",Georgia,"Times New Roman","Songti SC",serif;
+  --bg:#f5f2ea; --card:#fffdf8; --ink:#1b1a17; --muted:#8b8478; --faint:#a79f91;
+  --line:#e8e2d6; --opt:#fffefb; --opt-hover:#faf7ef;
+  --accent:#0f766e; --accent-2:#0b5c56; --accent-soft:rgba(15,118,110,.12); --on-accent:#ffffff;
+  --ok:#1f8a5b; --ok-bg:#e9f6ef; --ok-ink:#14603c;
+  --bad:#c2453f; --bad-bg:#fdecea; --bad-ink:#8a1f1a;
+  --warn-bg:#fff8e6; --warn-line:#ecd9a6; --warn-ink:#7a5a12;
+  --shadow:0 18px 40px -24px rgba(46,38,22,.55), 0 2px 8px -4px rgba(46,38,22,.12);
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#0e1216; --card:#151b21; --ink:#ecebe4; --muted:#8f99a3; --faint:#6b747d;
+    --line:#242d36; --opt:#1a222a; --opt-hover:#1f2831;
+    --accent:#2dd4bf; --accent-2:#5eead4; --accent-soft:rgba(45,212,191,.14); --on-accent:#04231f;
+    --ok:#34d399; --ok-bg:rgba(52,211,153,.13); --ok-ink:#a7f3d0;
+    --bad:#f87171; --bad-bg:rgba(248,113,113,.13); --bad-ink:#fecaca;
+    --warn-bg:rgba(212,168,67,.12); --warn-line:rgba(212,168,67,.35); --warn-ink:#f0d9a0;
+    --shadow:0 18px 40px -24px rgba(0,0,0,.85), 0 2px 8px -4px rgba(0,0,0,.5);
+  }
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0;min-height:100dvh;background:var(--bg);color:var(--ink);
+  font-family:var(--ui);-webkit-font-smoothing:antialiased;
+  background-image:radial-gradient(120% 70% at 50% -12%, var(--accent-soft), transparent 62%);
+  background-repeat:no-repeat;
+}
+button{font-family:inherit;color:inherit;touch-action:manipulation}
+.app{
+  max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:12px;
+  padding:calc(14px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));
+  min-height:100dvh;
+}
+/* ---------- header ---------- */
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.mono{
+  width:38px;height:38px;flex:0 0 38px;border-radius:12px;display:grid;place-items:center;
+  background:var(--accent);color:var(--on-accent);font-weight:700;font-size:19px;
+  box-shadow:0 6px 14px -8px var(--accent);
+}
+.brand h1{margin:0;font-size:16px;font-weight:700;letter-spacing:.02em;line-height:1.15}
+.brand p{margin:2px 0 0;font-size:11px;color:var(--muted);letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.iconbtn{
+  width:38px;height:38px;flex:0 0 38px;border-radius:12px;border:1px solid var(--line);background:var(--card);
+  display:grid;place-items:center;font-size:17px;color:var(--muted);cursor:pointer;transition:.18s;
+}
+.iconbtn:active{transform:scale(.94)}
+/* ---------- chips ---------- */
+.chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px 0;margin:0 -2px}
+.chips::-webkit-scrollbar{display:none}
+.chip{
+  flex:0 0 auto;border:1px solid var(--line);background:var(--card);border-radius:999px;
+  padding:8px 13px;font-size:13px;font-weight:600;color:var(--muted);cursor:pointer;
+  display:flex;align-items:center;gap:6px;transition:.18s;white-space:nowrap;
+}
+.chip em{font-style:normal;font-size:11px;font-weight:500;color:var(--faint)}
+.chip.is-on{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.chip.is-on em{color:var(--bg);opacity:.62}
+/* ---------- tabs ---------- */
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--line);padding:4px;border-radius:14px}
+.tab{
+  border:0;background:transparent;border-radius:11px;padding:10px 8px;font-size:14px;font-weight:600;
+  color:var(--muted);cursor:pointer;transition:.2s;
+}
+.tab.is-on{background:var(--card);color:var(--ink);box-shadow:0 2px 6px -3px rgba(0,0,0,.25)}
+/* ---------- progress ---------- */
+.progress{height:5px;border-radius:99px;background:var(--line);overflow:hidden}
+.progress span{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--accent),var(--accent-2));transition:width .3s ease}
+.meta{display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted);letter-spacing:.02em;margin-top:-4px}
+/* ---------- card ---------- */
+.card{
+  background:var(--card);border:1px solid var(--line);border-radius:26px;
+  padding:52px 16px 18px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:14px;
+  justify-content:center;flex:1 0 auto;min-height:330px;position:relative;overflow:hidden;
+}
+.card.enter{animation:cardIn .3s cubic-bezier(.2,.7,.3,1) both}
+@keyframes cardIn{from{opacity:0;transform:translateY(10px) scale(.995)}to{opacity:1;transform:none}}
+.qhead{display:flex;align-items:center;justify-content:space-between;gap:8px;position:absolute;top:15px;left:16px;right:16px}
+.tag{font-size:11px;font-weight:700;letter-spacing:.06em;color:var(--accent);background:var(--accent-soft);padding:4px 8px;border-radius:7px}
+.hint{font-size:11.5px;color:var(--faint)}
+.wordline{display:flex;align-items:center;gap:10px;justify-content:center;margin-top:2px}
+.word{
+  margin:0;font-family:var(--serif);font-weight:700;font-size:clamp(30px,9.4vw,42px);
+  line-height:1.12;letter-spacing:.005em;text-align:center;word-break:break-word;
+}
+.spk{
+  flex:0 0 34px;width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:var(--opt);
+  display:grid;place-items:center;font-size:15px;cursor:pointer;transition:.16s;
+}
+.spk:active{transform:scale(.9)}
+.spk.sm{width:28px;height:28px;flex-basis:28px;font-size:13px}
+.ipa{text-align:center;color:var(--muted);font-size:14.5px;letter-spacing:.02em;margin-top:-6px}
+.opts{display:flex;flex-direction:column;gap:9px}
+.opt{
+  display:flex;align-items:center;width:100%;min-height:50px;padding:12px 15px;text-align:left;
+  border:1px solid var(--line);background:var(--opt);border-radius:15px;
+  font-size:16px;font-weight:500;line-height:1.4;cursor:pointer;
+  transition:background .18s,border-color .18s,color .18s,transform .08s,opacity .2s;
+}
+.opt:active{transform:scale(.988)}
+@media (hover:hover){.opt:hover{background:var(--opt-hover);border-color:var(--faint)}}
+.opt.none{border-style:dashed;color:var(--muted);font-size:14.5px;justify-content:center;font-weight:500}
+.opt.ok{background:var(--ok-bg);border-color:var(--ok);color:var(--ok-ink);font-weight:600}
+.opt.bad{background:var(--bad-bg);border-color:var(--bad);color:var(--bad-ink);font-weight:600}
+.opt.dim{opacity:.42}
+.opt:disabled{cursor:default}
+.fb{min-height:20px;font-size:13px;line-height:1.45;color:var(--muted);text-align:center}
+.fb.ok{color:var(--ok)}
+.fb.bad{color:var(--bad)}
+.primary{
+  width:100%;border:0;border-radius:15px;padding:14px 16px;font-size:15.5px;font-weight:700;
+  background:var(--accent);color:var(--on-accent);cursor:pointer;transition:.18s;
+  box-shadow:0 10px 22px -14px var(--accent);
+}
+.primary:active{transform:scale(.985);filter:brightness(.96)}
+.primary:disabled{opacity:.4;box-shadow:none;cursor:not-allowed}
+.ghostbtn{
+  width:100%;border:1px solid var(--line);border-radius:15px;padding:13px 16px;font-size:14.5px;font-weight:600;
+  background:transparent;color:var(--ink);cursor:pointer;transition:.18s;
+}
+.ghostbtn:active{transform:scale(.985)}
+/* ---------- typing ---------- */
+.cn{
+  font-size:clamp(21px,6.2vw,26px);font-weight:650;line-height:1.45;text-align:center;
+  margin:6px 2px 0;letter-spacing:.01em;text-wrap:balance;
+}
+.posline{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:-4px}
+.pos{font-size:11.5px;color:var(--muted);font-family:var(--serif);font-style:italic;letter-spacing:.03em}
+.len{font-size:11px;color:var(--faint);letter-spacing:.02em}
+.typeform{display:flex;flex-direction:column;gap:10px}
+.inputwrap{position:relative}
+.input{
+  width:100%;border:1.6px solid var(--line);background:var(--opt);color:var(--ink);
+  border-radius:15px;padding:15px 46px 15px 16px;font-family:var(--serif);
+  font-size:20px;font-weight:600;letter-spacing:.02em;transition:.18s;
+}
+.input::placeholder{font-family:var(--ui);font-size:14.5px;font-weight:400;color:var(--faint);letter-spacing:0}
+.input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 4px var(--accent-soft)}
+.input.ok{border-color:var(--ok);background:var(--ok-bg);color:var(--ok-ink)}
+.input.bad{border-color:var(--bad);background:var(--bad-bg);color:var(--bad-ink)}
+.clear{
+  position:absolute;right:8px;top:50%;transform:translateY(-50%);width:30px;height:30px;border:0;
+  background:transparent;color:var(--faint);font-size:19px;line-height:1;cursor:pointer;border-radius:50%;
+  transition:opacity .15s;
+}
+.input:placeholder-shown + .clear{opacity:0;pointer-events:none}
+.clear:active{background:var(--line)}
+.answer{
+  background:var(--warn-bg);border:1px dashed var(--warn-line);border-radius:14px;
+  padding:11px 14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;color:var(--warn-ink);
+  animation:cardIn .22s ease both;
+}
+.answer[hidden]{display:none}
+.alabel{font-size:11px;letter-spacing:.08em;font-weight:700;opacity:.75}
+.aword{font-family:var(--serif);font-size:20px;font-weight:700;letter-spacing:.02em}
+.aipa{font-size:12px;opacity:.75;font-family:var(--serif)}
+.shake{animation:shake .38s cubic-bezier(.36,.07,.19,.97) both}
+@keyframes shake{10%,90%{transform:translateX(-2px)}20%,80%{transform:translateX(4px)}30%,50%,70%{transform:translateX(-6px)}40%,60%{transform:translateX(6px)}}
+/* ---------- done ---------- */
+.done{display:flex;flex-direction:column;gap:14px;align-items:center;text-align:center;padding:8px 0}
+.done-emoji{font-size:40px;line-height:1}
+.done h2{margin:0;font-size:21px;letter-spacing:.01em}
+.done-sub{margin:0;font-size:13px;color:var(--muted);line-height:1.6}
+.wrongbox{width:100%;text-align:left;border:1px solid var(--line);border-radius:16px;padding:12px;background:var(--opt)}
+.wrongbox-t{font-size:11.5px;font-weight:700;color:var(--muted);letter-spacing:.06em;margin-bottom:8px}
+.wronglist{display:flex;flex-direction:column;gap:6px;max-height:190px;overflow:auto}
+.wrow{display:flex;gap:8px;align-items:baseline;font-size:12.5px;line-height:1.4}
+.wrow b{font-family:var(--serif);font-size:14px;min-width:88px}
+.wrow span{color:var(--muted);font-size:11.5px}
+.done-actions{width:100%;display:flex;flex-direction:column;gap:8px}
+/* ---------- footer ---------- */
+.foot{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:2px}
+.stat{
+  border:1px solid var(--line);background:var(--card);border-radius:14px;padding:9px 6px;
+  display:flex;flex-direction:column;align-items:center;gap:1px;
+}
+.stat b{font-size:16px;font-weight:700;letter-spacing:.01em}
+.stat span{font-size:10.5px;color:var(--muted);letter-spacing:.04em}
+.stat-btn{cursor:pointer;transition:.18s}
+.stat-btn:active{transform:scale(.97)}
+.toast{
+  position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translate(-50%,14px);
+  background:var(--ink);color:var(--bg);font-size:13px;padding:10px 16px;border-radius:999px;
+  opacity:0;pointer-events:none;transition:.22s;z-index:9;max-width:86vw;text-align:center;
+}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+/* 小屏（iPhone SE 等）压缩纵向空间，保证一屏能放下五个选项 */
+@media (max-height:720px){
+  .app{gap:9px;padding-top:calc(10px + env(safe-area-inset-top))}
+  .mono{width:34px;height:34px;flex-basis:34px;font-size:17px;border-radius:11px}
+  .brand h1{font-size:15px}
+  .brand p{font-size:10.5px}
+  .iconbtn{width:34px;height:34px;flex-basis:34px}
+  .chip{padding:7px 11px;font-size:12.5px}
+  .tab{padding:8px 8px;font-size:13.5px}
+  .card{padding:44px 14px 12px;gap:10px;min-height:280px;border-radius:22px}
+  .word{font-size:clamp(26px,8.4vw,34px)}
+  .ipa{font-size:12.5px;margin-top:-4px}
+  .opts{gap:7px}
+  .opt{min-height:44px;padding:9px 13px;font-size:15px;border-radius:13px}
+  .opt.none{font-size:13.5px}
+  .cn{font-size:20px;margin-top:0}
+  .input{padding:12px 42px 12px 14px;font-size:18px}
+  .primary{padding:12px 14px;font-size:15px}
+  .fb{min-height:17px;font-size:12px}
+  .stat{padding:7px 4px}
+  .stat b{font-size:15px}
+  .answer{padding:9px 12px}
+  .aword{font-size:18px}
+}
+@media (prefers-reduced-motion:reduce){
+  *{animation:none!important;transition:none!important}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand">
+      <span class="mono">词</span>
+      <div>
+        <h1>单词机</h1>
+        <p>新视野大学英语 1 · Unit 6–8</p>
+      </div>
+    </div>
+    <button class="iconbtn" id="resetBtn" aria-label="重新开始本组" title="重新开始本组">⟳</button>
+  </header>
+
+  <div class="chips" id="chips">
+    <button class="chip is-on" data-unit="all">全部 <em>331</em></button>
+    <button class="chip" data-unit="6">U6 <em>109</em></button>
+    <button class="chip" data-unit="7">U7 <em>119</em></button>
+    <button class="chip" data-unit="8">U8 <em>103</em></button>
+  </div>
+
+  <div class="tabs" role="tablist" aria-label="练习模式">
+    <button class="tab is-on" data-mode="en" role="tab" aria-selected="true">英译汉</button>
+    <button class="tab" data-mode="cn" role="tab" aria-selected="false">汉译英</button>
+  </div>
+
+  <div class="progress"><span id="bar"></span></div>
+  <div class="meta"><span id="counter">第 1 题</span><span id="remain"></span></div>
+
+  <main class="card" id="card" aria-live="polite"></main>
+
+  <footer class="foot">
+    <div class="stat"><b id="streakV">0</b><span>连对</span></div>
+    <div class="stat"><b id="accV">—</b><span>正确率</span></div>
+    <button class="stat stat-btn" id="wrongBtn"><b id="wrongV">0</b><span>错词本</span></button>
+  </footer>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============ 词库（新视野大学英语 1 · Unit 6–8） ============ */
+const WORDS = __WORDS__;
+
+/* LOGIC-START */
+function shuffleArr(arr, rng){
+  rng = rng || Math.random;
+  for (let i = arr.length - 1; i > 0; i--){
+    const j = Math.floor(rng() * (i + 1));
+    const t = arr[i]; arr[i] = arr[j]; arr[j] = t;
+  }
+  return arr;
+}
+function normText(s){ return String(s == null ? '' : s).trim().replace(/\s+/g, ' '); }
+function normWord(s){ return normText(s).toLowerCase().replace(/[^a-z]/g, ''); }
+function lcsLen(a, b){
+  const n = a.length, m = b.length;
+  if (!n || !m) return 0;
+  let prev = new Array(m + 1).fill(0), best = 0;
+  for (let i = 1; i <= n; i++){
+    const cur = new Array(m + 1).fill(0);
+    for (let j = 1; j <= m; j++){
+      if (a[i - 1] === b[j - 1]){
+        cur[j] = prev[j - 1] + 1;
+        if (cur[j] > best) best = cur[j];
+      }
+    }
+    prev = cur;
+  }
+  return best;
+}
+/* 两个汉语释义是否太像（不能同时作为选项） */
+function tooSimilarCN(a, b){
+  if (!a || !b) return true;
+  if (normText(a) === normText(b)) return true;
+  const A = String(a).replace(/[^\u4e00-\u9fa5]/g, '');
+  const B = String(b).replace(/[^\u4e00-\u9fa5]/g, '');
+  if (!A || !B) return false;
+  if (A.indexOf(B) >= 0 || B.indexOf(A) >= 0) return true;
+  return lcsLen(A, B) >= 4;
+}
+function pickDistractors(target, pool, n, rng, relaxed){
+  const seen = {};
+  seen[target.cn] = 1;
+  const tiers = [[], [], []];
+  for (let k = 0; k < pool.length; k++){
+    const w = pool[k];
+    if (w.id === target.id) continue;
+    if (seen[w.cn]) continue;
+    if (!relaxed && tooSimilarCN(w.cn, target.cn)){ tiers[2].push(w); continue; }
+    tiers[w.p === target.p ? 0 : 1].push(w);
+  }
+  const out = [];
+  for (let t = 0; t < tiers.length; t++){
+    shuffleArr(tiers[t], rng);
+    for (let k = 0; k < tiers[t].length; k++){
+      if (out.length >= n) break;
+      const w = tiers[t][k];
+      if (seen[w.cn]) continue;
+      seen[w.cn] = 1;
+      out.push(w);
+    }
+    if (out.length >= n) break;
+  }
+  return out;
+}
+/* 生成一道英译汉题目：4 个汉语选项 + “以上四个都不对” */
+function buildQuestion(target, pool, rng, noneProb){
+  const NONE = '以上四个都不对';
+  rng = rng || Math.random;
+  if (rng() < noneProb){
+    const d4 = pickDistractors(target, pool, 4, rng);
+    if (d4.length === 4){
+      const opts4 = d4.map(function(w){ return w.cn; });
+      shuffleArr(opts4, rng);
+      opts4.push(NONE);
+      return { type: 'none', options: opts4, correctIndex: 4, answer: target.cn };
+    }
+  }
+  let d = pickDistractors(target, pool, 3, rng);
+  if (d.length < 3) d = pickDistractors(target, pool, 3, rng, true);
+  const opts = d.map(function(w){ return w.cn; });
+  opts.push(target.cn);
+  shuffleArr(opts, rng);
+  const correctIndex = opts.indexOf(target.cn);
+  opts.push(NONE);
+  return { type: 'normal', options: opts, correctIndex: correctIndex, answer: target.cn };
+}
+/* 去掉释义里泄露答案的英文括注，如“恶意（in spite of 尽管）” */
+function cleanPrompt(cn){
+  return String(cn)
+    .replace(/（[^）]*[A-Za-z][^）]*）/g, '')
+    .replace(/\([^)]*[A-Za-z][^)]*\)/g, '')
+    .replace(/\s+/g, ' ')
+    .replace(/[；;、,，]\s*$/, '')
+    .trim();
+}
+function answerMatches(word, input){
+  const a = normWord(word), b = normWord(input);
+  return a.length > 0 && a === b;
+}
+/* LOGIC-END */
+
+/* ============ 应用 ============ */
+(function(){
+  'use strict';
+  const $ = function(s, r){ return (r || document).querySelector(s); };
+  const $$ = function(s, r){ return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  const NONE = '以上四个都不对';
+  const LS_KEY = 'danciji.v1';
+
+  const S = {
+    mode: 'en',
+    unit: 'all',
+    queue: [],
+    i: 0,
+    q: null,
+    phase: 'idle',
+    stats: { answered: 0, correct: 0, streak: 0, best: 0 },
+    wrongSet: {},
+    sessionWrong: [],
+    runToken: 0,
+    answerShown: false
+  };
+
+  var voice = null;
+  function loadVoice(){
+    try {
+      const vs = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
+      voice = vs.filter(function(v){ return /en[-_]US/i.test(v.lang); })[0]
+           || vs.filter(function(v){ return /^en/i.test(v.lang); })[0] || null;
+    } catch (e) {}
+  }
+  if ('speechSynthesis' in window){
+    loadVoice();
+    if (window.speechSynthesis.addEventListener) window.speechSynthesis.addEventListener('voiceschanged', loadVoice);
+  }
+  function speak(text){
+    if (!('speechSynthesis' in window)) return;
+    try {
+      const clean = String(text).replace(/[^A-Za-z' -]/g, '');
+      if (!clean) return;
+      const u = new SpeechSynthesisUtterance(clean);
+      u.lang = 'en-US'; u.rate = 0.9; u.pitch = 1;
+      if (voice) u.voice = voice;
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+  function buzz(ms){ if (navigator.vibrate) { try { navigator.vibrate(ms || 12); } catch (e) {} } }
+  function esc(s){
+    return String(s).replace(/[&<>"]/g, function(c){
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+    });
+  }
+  function toast(msg){
+    const t = $('#toast');
+    t.textContent = msg;
+    t.classList.add('on');
+    clearTimeout(t._h);
+    t._h = setTimeout(function(){ t.classList.remove('on'); }, 1700);
+  }
+
+  /* ---------- 数据与设置 ---------- */
+  function poolFor(unit, mode){
+    return WORDS.filter(function(w){
+      return (unit === 'all' || w.u === +unit) && (mode === 'en' || !w.ph);
+    });
+  }
+  function distractorPool(){ return WORDS.filter(function(w){ return S.mode === 'en' || !w.ph; }); }
+  function countWrong(){ return Object.keys(S.wrongSet).length; }
+
+  function save(){
+    try {
+      localStorage.setItem(LS_KEY, JSON.stringify({ mode: S.mode, unit: S.unit, wrong: Object.keys(S.wrongSet) }));
+    } catch (e) {}
+  }
+  function load(){
+    try {
+      const o = JSON.parse(localStorage.getItem(LS_KEY) || '{}');
+      if (o.mode === 'en' || o.mode === 'cn') S.mode = o.mode;
+      if (o.unit === 'all' || o.unit === '6' || o.unit === '7' || o.unit === '8') S.unit = o.unit;
+      if (Array.isArray(o.wrong)) o.wrong.forEach(function(k){ S.wrongSet[k] = 1; });
+    } catch (e) {}
+  }
+
+  /* ---------- 会话 ---------- */
+  function startSession(list){
+    const base = (list && list.length) ? list.slice() : poolFor(S.unit, S.mode);
+    if (!base.length){ toast('这一组没有单词'); return; }
+    S.queue = shuffleArr(base);
+    S.i = 0;
+    S.stats = { answered: 0, correct: 0, streak: 0, best: 0 };
+    S.sessionWrong = [];
+    S.phase = 'asking';
+    S.q = null;
+    S.runToken++;
+    syncChrome();
+    renderQuestion();
+  }
+
+  function renderQuestion(){
+    if (S.i >= S.queue.length) return showDone();
+    const t = S.queue[S.i];
+    S.q = buildQuestion(t, distractorPool(), Math.random, 0.22);
+    S.phase = 'asking';
+    S.answerShown = false;
+    S.qAnswered = false;
+    const card = $('#card');
+    card.classList.remove('enter');
+    void card.offsetWidth;
+    card.classList.add('enter');
+    if (S.mode === 'en') renderEN(t); else renderCN(t);
+    updateProgress();
+    updateStats();
+  }
+
+  function advance(){
+    if (S.phase === 'correct' || S.phase === 'wrong'){
+      S.runToken++;
+      S.i++;
+      if (S.i >= S.queue.length) return showDone();
+      renderQuestion();
+    }
+  }
+  function advanceSoon(ms){
+    const token = ++S.runToken;
+    setTimeout(function(){
+      if (token !== S.runToken) return;
+      S.i++;
+      if (S.i >= S.queue.length) return showDone();
+      renderQuestion();
+    }, ms);
+  }
+
+  /* ---------- 英译汉 ---------- */
+  function renderEN(t){
+    const q = S.q;
+    const opts = q.options.map(function(text, i){
+      return '<button class="opt' + (i === 4 ? ' none' : '') + '" type="button" data-i="' + i + '">' + esc(text) + '</button>';
+    }).join('');
+    $('#card').innerHTML =
+      '<div class="qhead"><span class="tag">Unit ' + t.u + '</span><span class="hint">选出正确的汉语意思</span></div>' +
+      '<div class="wordline"><h2 class="word">' + esc(t.w) + '</h2>' +
+        '<button class="spk" type="button" id="spk" aria-label="朗读单词">🔊</button></div>' +
+      '<div class="ipa">/' + esc(t.i) + '/</div>' +
+      '<div class="opts" id="opts">' + opts + '</div>' +
+      '<div class="fb" id="fb" role="status" aria-live="polite"></div>' +
+      '<button class="primary" id="nextBtn" type="button" hidden>继续 →</button>';
+    $$('#opts .opt').forEach(function(b){
+      b.addEventListener('click', function(){ answerEN(+b.dataset.i); });
+    });
+    $('#nextBtn').addEventListener('click', advance);
+    const spk = $('#spk');
+    if (spk) spk.addEventListener('click', function(){ speak(t.w); });
+  }
+
+  function answerEN(idx){
+    if (S.phase !== 'asking') return;
+    const q = S.q, t = S.queue[S.i];
+    const right = idx === q.correctIndex;
+    const btns = $$('#opts .opt');
+    btns.forEach(function(b, i){
+      b.disabled = true;
+      if (i === q.correctIndex) b.classList.add('ok');
+      else if (i === idx) b.classList.add('bad');
+      else b.classList.add('dim');
+    });
+    S.stats.answered++;
+    S.qAnswered = true;
+    if (right){
+      S.phase = 'correct';
+      S.stats.correct++;
+      S.stats.streak++;
+      if (S.stats.streak > S.stats.best) S.stats.best = S.stats.streak;
+      if (q.type === 'none'){
+        setFB('ok', '✓ 正确 · 该词意为：' + t.cn);
+        updateStats();
+        advanceSoon(1800);
+      } else {
+        setFB('ok', '✓ 正确');
+        updateStats();
+        advanceSoon(560);
+      }
+    } else {
+      S.phase = 'wrong';
+      S.stats.streak = 0;
+      markWrong(t);
+      setFB('bad', q.type === 'none'
+        ? '✗ 四个选项都不对 · “' + t.w + '”意为：' + t.cn
+        : '✗ 正确答案：' + t.cn);
+      const nb = $('#nextBtn');
+      if (nb){
+        nb.hidden = false;
+        setTimeout(function(){ try { nb.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {} }, 30);
+      }
+      buzz(14);
+      updateStats();
+    }
+  }
+
+  /* ---------- 汉译英 ---------- */
+  function renderCN(t){
+    const prompt = cleanPrompt(t.cn) || t.cn;
+    const letters = t.w.replace(/[^A-Za-z]/g, '').length;
+    $('#card').innerHTML =
+      '<div class="qhead"><span class="tag">Unit ' + t.u + '</span><span class="hint">根据释义拼写单词</span></div>' +
+      '<div class="cn">' + esc(prompt) + '</div>' +
+      '<div class="posline"><span class="pos">' + esc(t.p) + '</span><span class="len">' + letters + ' 个字母</span></div>' +
+      '<form class="typeform" id="typeform" autocomplete="off" novalidate>' +
+        '<div class="inputwrap">' +
+          '<input class="input" id="answerInput" type="text" inputmode="latin" autocapitalize="off" autocorrect="off" ' +
+            'autocomplete="off" spellcheck="false" enterkeyhint="done" placeholder="输入英文单词或短语">' +
+          '<button class="clear" id="clearBtn" type="button" aria-label="清空">×</button>' +
+        '</div>' +
+        '<button class="primary" id="checkBtn" type="submit" disabled>检查</button>' +
+      '</form>' +
+      '<div class="answer" id="answerBox" hidden></div>' +
+      '<div class="fb" id="fb" role="status" aria-live="polite"></div>';
+
+    const form = $('#typeform'), input = $('#answerInput'), check = $('#checkBtn'), clear = $('#clearBtn');
+    form.addEventListener('submit', function(e){ e.preventDefault(); submitCN(); });
+    clear.addEventListener('click', function(){
+      input.value = '';
+      check.disabled = true;
+      input.classList.remove('bad', 'ok');
+      input.focus();
+    });
+    input.addEventListener('input', function(){
+      if (S.phase === 'wrong' && S.answerShown){
+        hideAnswer();
+        setFB('', '凭记忆重新输入，拼对后自动进入下一题');
+      }
+      if (S.phase === 'asking' || S.phase === 'wrong'){
+        check.disabled = !input.value.trim();
+        if (answerMatches(t.w, input.value)) solveCN(t);
+      }
+    });
+    setTimeout(function(){ input.focus(); }, 60);
+  }
+
+  function submitCN(){
+    const t = S.queue[S.i], input = $('#answerInput');
+    if (!input) return;
+    const v = input.value.trim();
+    if (!v) return;
+    if (answerMatches(t.w, v)) return solveCN(t);
+    if (S.phase === 'asking'){
+      wrongCN(t);
+    } else if (S.phase === 'wrong'){
+      showAnswer(t);
+      setFB('bad', '还不对 · 正确拼写又放出来了，再输入一遍');
+      input.value = '';
+      input.focus();
+      buzz(14);
+    }
+  }
+
+  function showAnswer(t){
+    const box = $('#answerBox');
+    if (!box) return;
+    box.innerHTML =
+      '<span class="alabel">正确拼写</span>' +
+      '<span class="aword">' + esc(t.w) + '</span>' +
+      '<span class="aipa">/' + esc(t.i) + '/</span>' +
+      '<button class="spk sm" type="button" id="spkAns" aria-label="朗读">🔊</button>';
+    box.hidden = false;
+    S.answerShown = true;
+    const spk = $('#spkAns');
+    if (spk) spk.addEventListener('click', function(){ speak(t.w); });
+  }
+  function hideAnswer(){
+    const box = $('#answerBox');
+    if (box) box.hidden = true;
+    S.answerShown = false;
+  }
+
+  function wrongCN(t){
+    S.phase = 'wrong';
+    if (!S.qAnswered){ S.stats.answered++; S.qAnswered = true; }
+    S.stats.streak = 0;
+    markWrong(t);
+    const input = $('#answerInput'), wrap = $('.inputwrap'), check = $('#checkBtn');
+    input.classList.remove('ok', 'bad');
+    if (wrap){ wrap.classList.remove('shake'); void wrap.offsetWidth; wrap.classList.add('shake'); }
+    if (check) check.disabled = true;
+    showAnswer(t);
+    setFB('bad', '拼写不对 · 请照着下面的正确拼写重新输入一遍');
+    setTimeout(function(){
+      const box = $('#answerBox');
+      if (box) { try { box.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {} }
+    }, 60);
+    input.value = '';
+    setTimeout(function(){ input.focus(); }, 40);
+    buzz(16);
+    updateStats();
+  }
+
+  function solveCN(t){
+    if (S.phase === 'correct') return;
+    const input = $('#answerInput'), check = $('#checkBtn');
+    const first = !S.qAnswered;
+    S.phase = 'correct';
+    if (first){
+      S.stats.answered++;
+      S.stats.correct++;
+      S.stats.streak++;
+      if (S.stats.streak > S.stats.best) S.stats.best = S.stats.streak;
+      S.qAnswered = true;
+    }
+    hideAnswer();
+    if (input){ input.classList.remove('bad'); input.classList.add('ok'); input.disabled = true; }
+    if (check) check.disabled = true;
+    setFB('ok', '✓ 正确 · /' + t.i + '/');
+    speak(t.w);
+    updateStats();
+    advanceSoon(850);
+  }
+
+  /* ---------- 通用 ---------- */
+  function markWrong(t){
+    if (!S.wrongSet[t.id]) S.wrongSet[t.id] = 1;
+    if (S.sessionWrong.indexOf(t.id) < 0) S.sessionWrong.push(t.id);
+    save();
+  }
+  function setFB(kind, text){
+    const el = $('#fb');
+    if (!el) return;
+    el.className = 'fb' + (kind ? ' ' + kind : '');
+    el.textContent = text || '';
+  }
+  function updateProgress(){
+    const total = S.queue.length || 1;
+    const done = Math.min(S.stats.answered, total);
+    $('#bar').style.width = (done / total * 100) + '%';
+    $('#counter').textContent = '第 ' + Math.min(S.i + 1, total) + ' / ' + total + ' 题';
+    $('#remain').textContent = '剩 ' + Math.max(total - done, 0) + ' 题';
+  }
+  function updateStats(){
+    const st = S.stats;
+    $('#streakV').textContent = st.streak;
+    $('#accV').textContent = st.answered ? Math.round(st.correct / st.answered * 100) + '%' : '—';
+    const n = countWrong();
+    $('#wrongV').textContent = n;
+    updateProgress();
+  }
+
+  /* ---------- 结束页 ---------- */
+  function showDone(){
+    S.phase = 'done';
+    const st = S.stats, total = S.queue.length;
+    const acc = st.answered ? Math.round(st.correct / st.answered * 100) : 100;
+    const wrongWords = S.sessionWrong.map(function(id){
+      return WORDS.filter(function(w){ return w.id === id; })[0];
+    }).filter(Boolean);
+    const list = wrongWords.length
+      ? '<div class="wrongbox"><div class="wrongbox-t">本组错词 · ' + wrongWords.length + '</div><div class="wronglist">' +
+        wrongWords.map(function(w){
+          return '<div class="wrow"><b>' + esc(w.w) + '</b><span>' + esc(w.cn) + '</span></div>';
+        }).join('') + '</div></div>'
+      : '';
+    $('#card').innerHTML =
+      '<div class="done">' +
+        '<div class="done-emoji">' + (acc >= 90 ? '🎉' : acc >= 70 ? '👍' : '💪') + '</div>' +
+        '<h2>这一组刷完了</h2>' +
+        '<p class="done-sub">共 ' + total + ' 题 · 正确 ' + st.correct + ' · 正确率 ' + acc + '% · 最长连对 ' + st.best + '</p>' +
+        list +
+        '<div class="done-actions">' +
+          '<button class="primary" id="againBtn" type="button">再来一组</button>' +
+          (wrongWords.length ? '<button class="ghostbtn" id="retryWrong" type="button">只练这组错词（' + wrongWords.length + '）</button>' : '') +
+        '</div>' +
+      '</div>';
+    $('#againBtn').addEventListener('click', function(){ startSession(); });
+    const rw = $('#retryWrong');
+    if (rw) rw.addEventListener('click', function(){ startSession(wrongWords); });
+    updateProgress();
+    updateStats();
+  }
+
+  /* ---------- 顶部控件 ---------- */
+  function syncChrome(){
+    $$('#chips .chip').forEach(function(b){
+      b.classList.toggle('is-on', b.dataset.unit === String(S.unit));
+      const u = b.dataset.unit;
+      const n = poolFor(u, S.mode).length;
+      const em = b.querySelector('em');
+      if (em) em.textContent = n;
+    });
+    $$('.tab').forEach(function(b){
+      const on = b.dataset.mode === S.mode;
+      b.classList.toggle('is-on', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+  }
+
+  function switchUnit(u){
+    if (u === String(S.unit)) return;
+    if (S.stats.answered > 0 && !confirm('切换后会重新开始本组，确定吗？')) return;
+    S.unit = u;
+    startSession();
+  }
+  function switchMode(m){
+    if (m === S.mode) return;
+    if (S.stats.answered > 0 && !confirm('切换模式会重新开始本组，确定吗？')) return;
+    S.mode = m;
+    save();
+    startSession();
+  }
+
+  $('#chips').addEventListener('click', function(e){
+    const b = e.target.closest('.chip');
+    if (b) switchUnit(b.dataset.unit);
+  });
+  $$('.tab').forEach(function(b){
+    b.addEventListener('click', function(){ switchMode(b.dataset.mode); });
+  });
+  $('#resetBtn').addEventListener('click', function(){
+    if (S.stats.answered > 0 && !confirm('重新开始本组？')) return;
+    startSession();
+  });
+  $('#wrongBtn').addEventListener('click', function(){
+    const ids = Object.keys(S.wrongSet);
+    if (!ids.length){ toast('还没有错词，继续加油'); return; }
+    const list = WORDS.filter(function(w){
+      return S.wrongSet[w.id] && (S.mode === 'en' || !w.ph);
+    });
+    if (!list.length){ toast('错词本里没有当前模式的词'); return; }
+    startSession(list);
+    toast('开始复习错词 ' + list.length + ' 个');
+  });
+
+  document.addEventListener('keydown', function(e){
+    if (S.mode !== 'en' || S.phase !== 'asking') return;
+    if (e.key >= '1' && e.key <= '5'){
+      const b = $$('#opts .opt')[+e.key - 1];
+      if (b) b.click();
+    }
+  });
+
+  /* ---------- 启动 ---------- */
+  load();
+  syncChrome();
+  startSession();
+})();
+</script>
+</body>
+</html>
